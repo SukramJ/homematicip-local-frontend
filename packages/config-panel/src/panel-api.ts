@@ -8,7 +8,6 @@ export {
   getDeviceStatistics,
   getSystemInformation,
   createBackup,
-  getHubData,
   getInstallModeStatus,
   triggerInstallMode,
   getSignalQuality,
@@ -20,7 +19,6 @@ export {
   acknowledgeServiceMessage,
   getAlarmMessages,
   acknowledgeAlarmMessage,
-  panelReloadDeviceConfig,
   updateDeviceFirmware,
 } from "@hmip/panel-api";
 
@@ -35,7 +33,6 @@ export type {
   AlarmMessage,
   SystemInformation,
   BackupResult,
-  HubData,
   InstallModeInfo,
   InstallModeStatus,
   SignalQualityDevice,

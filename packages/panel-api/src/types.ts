@@ -395,11 +395,6 @@ export interface BackupResult {
   size: number;
 }
 
-export interface HubData {
-  service_messages: number | null;
-  alarm_messages: number | null;
-}
-
 export interface InstallModeInfo {
   remaining_seconds: number | null;
   active: boolean;
