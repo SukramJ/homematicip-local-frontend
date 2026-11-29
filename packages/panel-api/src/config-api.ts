@@ -53,23 +53,6 @@ export async function getFormSchema(
   });
 }
 
-export async function getParamset(
-  hass: HomeAssistant,
-  entryId: string,
-  interfaceId: string,
-  channelAddress: string,
-  paramsetKey = "MASTER",
-): Promise<Record<string, unknown>> {
-  const result = await hass.callWS<{ values: Record<string, unknown> }>({
-    type: "homematicip_local/config/get_paramset",
-    entry_id: entryId,
-    interface_id: interfaceId,
-    channel_address: channelAddress,
-    paramset_key: paramsetKey,
-  });
-  return result.values;
-}
-
 export async function putParamset(
   hass: HomeAssistant,
   entryId: string,
@@ -277,23 +260,6 @@ export async function getLinkFormSchema(
     sender_channel_address: senderAddress,
     receiver_channel_address: receiverAddress,
   });
-}
-
-export async function getLinkParamset(
-  hass: HomeAssistant,
-  entryId: string,
-  interfaceId: string,
-  senderAddress: string,
-  receiverAddress: string,
-): Promise<Record<string, unknown>> {
-  const result = await hass.callWS<{ values: Record<string, unknown> }>({
-    type: "homematicip_local/config/get_link_paramset",
-    entry_id: entryId,
-    interface_id: interfaceId,
-    sender_channel_address: senderAddress,
-    receiver_channel_address: receiverAddress,
-  });
-  return result.values;
 }
 
 export async function putLinkParamset(

@@ -34,7 +34,6 @@ export type {
   AlarmMessage,
   SystemInformation,
   BackupResult,
-  HubData,
   InstallModeInfo,
   InstallModeStatus,
   SignalQualityDevice,

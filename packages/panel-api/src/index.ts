@@ -36,7 +36,6 @@ export type {
   AlarmMessage,
   SystemInformation,
   BackupResult,
-  HubData,
   InstallModeInfo,
   InstallModeStatus,
   SignalQualityDevice,
@@ -52,7 +51,6 @@ export {
   getDeviceIconUrl,
   listDevices,
   getFormSchema,
-  getParamset,
   putParamset,
   sessionOpen,
   sessionSet,
@@ -66,7 +64,6 @@ export {
   clearChangeHistory,
   listDeviceLinks,
   getLinkFormSchema,
-  getLinkParamset,
   putLinkParamset,
   addLink,
   removeLink,
@@ -117,7 +114,6 @@ export { loadEntryEntityIds, getRadioLevels, dcLevelClass, csLevelClass } from "
 export {
   getSystemInformation,
   createBackup,
-  getHubData,
   getInstallModeStatus,
   triggerInstallMode,
   getSignalQuality,
@@ -130,5 +126,4 @@ export {
   acknowledgeServiceMessage,
   getAlarmMessages,
   acknowledgeAlarmMessage,
-  panelReloadDeviceConfig,
 } from "./ccu-api";

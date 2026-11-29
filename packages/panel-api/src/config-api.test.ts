@@ -5,7 +5,6 @@ import { createHass, deviceInfo, formSchema, userPermissions } from "@hmip/test-
 import {
   getDeviceIconUrl,
   getFormSchema,
-  getParamset,
   getUserPermissions,
   listDevices,
   putParamset,
@@ -68,18 +67,6 @@ describe("getFormSchema", () => {
     expect(hass.lastSent("homematicip_local/config/get_form_schema")).toMatchObject({
       channel_type: "SWITCH",
       paramset_key: "VALUES",
-    });
-  });
-});
-
-describe("getParamset", () => {
-  it("unwraps the values object", async () => {
-    const hass = createHass({
-      ws: { "homematicip_local/config/get_paramset": { values: { GLOBAL_BUTTON_LOCK: true } } },
-    });
-
-    expect(await getParamset(hass, "entry-1", "ccu-HmIP-RF", "VCU0000001:1")).toEqual({
-      GLOBAL_BUTTON_LOCK: true,
     });
   });
 });

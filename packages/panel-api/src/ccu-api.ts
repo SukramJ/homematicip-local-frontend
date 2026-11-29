@@ -2,7 +2,6 @@ import type {
   HomeAssistant,
   SystemInformation,
   BackupResult,
-  HubData,
   InstallModeStatus,
   SignalQualityDevice,
   FirmwareOverview,
@@ -24,13 +23,6 @@ export async function getSystemInformation(
 export async function createBackup(hass: HomeAssistant, entryId: string): Promise<BackupResult> {
   return hass.callWS<BackupResult>({
     type: "homematicip_local/ccu/create_backup",
-    entry_id: entryId,
-  });
-}
-
-export async function getHubData(hass: HomeAssistant, entryId: string): Promise<HubData> {
-  return hass.callWS<HubData>({
-    type: "homematicip_local/ccu/get_hub_data",
     entry_id: entryId,
   });
 }
@@ -169,17 +161,5 @@ export async function acknowledgeAlarmMessage(
     type: "homematicip_local/ccu/acknowledge_alarm_message",
     entry_id: entryId,
     alarm_id: alarmId,
-  });
-}
-
-export async function panelReloadDeviceConfig(
-  hass: HomeAssistant,
-  entryId: string,
-  deviceAddress: string,
-): Promise<{ success: boolean }> {
-  return hass.callWS({
-    type: "homematicip_local/ccu/reload_device_config",
-    entry_id: entryId,
-    device_address: deviceAddress,
   });
 }

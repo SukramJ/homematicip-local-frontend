@@ -6,6 +6,10 @@ This project does not cut a version tag per change, so entries are grouped by **
 
 ## 2026-11-29
 
+### Panel API — Functions for removed integration commands dropped
+
+`getHubData`, `panelReloadDeviceConfig`, `getParamset` and `getLinkParamset` (and the `HubData` type) are gone: no view or card called them, and homematicip_local removes the WebSocket commands they sent (`ccu/get_hub_data`, `ccu/reload_device_config`, `config/get_paramset`, `config/get_link_paramset`; homematicip_local #1377). `reloadDeviceConfig` (`config/reload_device_config`), used by the schedule cards and the device schedule view, stays.
+
 ### Config panel — Link profiles and new direct links in the openccu-loom device editor
 
 On a loom entry, opening a direct link's profile or adding a link from the device's links tab landed on that tab with a note that these pages are edited in the openccu-loom UI. From openccu-loom 0.111.0 on, the device editor ships both pages (openccu-loom #1192): the panel now opens a link's profile page and the link wizard inside the editor, and keeps the page in its address (`sender` / `receiver`, `wizard`), so a reload or a shared link returns to it. Leaving the page — Create or Cancel in the wizard, the way back to the links — returns to the device. With an older daemon the panel keeps the previous behaviour and its note now names the version that brings the pages.
