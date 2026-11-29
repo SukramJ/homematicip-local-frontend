@@ -19,32 +19,32 @@ describe("resolveLoomRoute", () => {
     expect(resolveLoomRoute(route)).toEqual(expected);
   });
 
-  it("opens the sender device's links for a link profile page", () => {
+  it("names both channels of a link profile page and the sender's device", () => {
     expect(resolveLoomRoute("#/links/DEVA%3A1/PEERA%3A3")).toEqual({
-      kind: "device",
+      kind: "link-profile",
       address: "DEVA",
-      sub: "links",
-      fallbackFrom: "link-profile",
+      sender: "DEVA:1",
+      receiver: "PEERA:3",
     });
   });
 
   it.each([
-    ["#/links/new?device=DEVB", "DEVB"],
-    ["#/links/new?sender=DEVA%3A1", "DEVA"],
-    ["#/links/new?receiver=DEVC%3A2", "DEVC"],
-  ])("opens the anchored device's links for the link wizard %s", (route, address) => {
-    expect(resolveLoomRoute(route)).toEqual({
-      kind: "device",
-      address,
-      sub: "links",
-      fallbackFrom: "link-wizard",
-    });
+    ["#/links/new?device=DEVB", "DEVB", "device=DEVB"],
+    ["#/links/new?sender=DEVA%3A1", "DEVA", "sender=DEVA%3A1"],
+    ["#/links/new?receiver=DEVC%3A2", "DEVC", "receiver=DEVC%3A2"],
+  ])("keeps the wizard's query and its anchored device for %s", (route, address, query) => {
+    expect(resolveLoomRoute(route)).toEqual({ kind: "link-wizard", address, query });
   });
 
-  it.each(["#/links/new", "#/links", "#/schedules/x", "#/settings", "", "#/devices/%E0%A4%A"])(
-    "reports %s as unsupported",
-    (route) => {
-      expect(resolveLoomRoute(route)).toEqual({ kind: "unsupported", route });
-    },
-  );
+  it.each([
+    "#/links/new",
+    "#/links",
+    "#/links/DEVA%3A1/%E0%A4%A",
+    "#/schedules/x",
+    "#/settings",
+    "",
+    "#/devices/%E0%A4%A",
+  ])("reports %s as unsupported", (route) => {
+    expect(resolveLoomRoute(route)).toEqual({ kind: "unsupported", route });
+  });
 });

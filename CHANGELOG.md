@@ -6,6 +6,10 @@ This project does not cut a version tag per change, so entries are grouped by **
 
 ## 2026-11-29
 
+### Config panel — Link profiles and new direct links in the openccu-loom device editor
+
+On a loom entry, opening a direct link's profile or adding a link from the device's links tab landed on that tab with a note that these pages are edited in the openccu-loom UI. From openccu-loom 0.111.0 on, the device editor ships both pages (openccu-loom #1192): the panel now opens a link's profile page and the link wizard inside the editor, and keeps the page in its address (`sender` / `receiver`, `wizard`), so a reload or a shared link returns to it. Leaving the page — Create or Cancel in the wizard, the way back to the links — returns to the device. With an older daemon the panel keeps the previous behaviour and its note now names the version that brings the pages.
+
 ### Config panel — Live updates in the openccu-loom device editor
 
 The device editor on a loom entry showed what it loaded and what its own saves returned; a value changed on the device or by another client appeared only after reopening it. The panel now hands the editor the daemon's event stream through `homematicip_local/loom/editor/subscribe` (homematicip_local #1377): each frame reaches the editor as the daemon sent it, and the editor updates values, availability and pending configuration as they change. When Home Assistant's connection drops and comes back, the panel subscribes again and tells the editor to reload, since the events of the gap are gone. If the stream cannot be opened, the editor keeps working without live updates.

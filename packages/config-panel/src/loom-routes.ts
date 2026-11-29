@@ -8,21 +8,21 @@
  * link pages `#/links/<sender>/<receiver>` and `#/links/new?…`
  * (`assets/ui/src/lib/links/link-routes.ts`).
  *
- * The component ships the device page only — configuration, channels, links,
- * schedule, change log. The link profile page and the link wizard are not part
- * of it, so a route to either lands on the links tab of the device it starts
- * from, and the caller tells the user why.
+ * The link pages resolve to the device they start from as well: the sender's
+ * device for a link profile, the anchored device for the wizard. The panel
+ * shows the page through the element's `link` / `linkWizard` properties, and
+ * the device is where it lands when the element predates them.
  */
 
 export type LoomTarget =
   | { kind: "device-list" }
+  | { kind: "device"; address: string; channel?: number; sub?: string }
+  | { kind: "link-profile"; address: string; sender: string; receiver: string }
   | {
-      kind: "device";
+      kind: "link-wizard";
       address: string;
-      channel?: number;
-      sub?: string;
-      /** Set when the route named a page the component does not ship. */
-      fallbackFrom?: "link-profile" | "link-wizard";
+      /** The wizard's query as the daemon UI wrote it (`device=…`, `sender=…`, `receiver=…`). */
+      query: string;
     }
   | { kind: "unsupported"; route: string };
 
@@ -45,7 +45,8 @@ export function resolveLoomRoute(route: string): LoomTarget {
   const raw = route.startsWith("#") ? route.slice(1) : route;
   const q = raw.indexOf("?");
   const path = q < 0 ? raw : raw.slice(0, q);
-  const params = new URLSearchParams(q < 0 ? "" : raw.slice(q + 1));
+  const query = q < 0 ? "" : raw.slice(q + 1);
+  const params = new URLSearchParams(query);
 
   if (/^\/devices\/?$/.test(path)) return { kind: "device-list" };
 
@@ -63,19 +64,15 @@ export function resolveLoomRoute(route: string): LoomTarget {
   if (/^\/links\/new\/?$/.test(path)) {
     const anchor = params.get("device") ?? params.get("sender") ?? params.get("receiver");
     if (!anchor) return unsupported;
-    return { kind: "device", address: deviceOf(anchor), sub: "links", fallbackFrom: "link-wizard" };
+    return { kind: "link-wizard", address: deviceOf(anchor), query };
   }
 
   const link = /^\/links\/([^/]+)\/([^/]+)\/?$/.exec(path);
   if (link) {
     const sender = decode(link[1]);
-    if (!sender) return unsupported;
-    return {
-      kind: "device",
-      address: deviceOf(sender),
-      sub: "links",
-      fallbackFrom: "link-profile",
-    };
+    const receiver = decode(link[2]);
+    if (!sender || !receiver) return unsupported;
+    return { kind: "link-profile", address: deviceOf(sender), sender, receiver };
   }
 
   return unsupported;

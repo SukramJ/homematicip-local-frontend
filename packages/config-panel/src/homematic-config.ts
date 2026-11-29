@@ -15,6 +15,7 @@ import { localize } from "./localize";
 import { getUserPermissions } from "./api";
 import { showToast } from "./ha-helpers";
 import { resolveLoomRoute } from "./loom-routes";
+import { loomEditorShowsLinkPages } from "./views/loom-device-editor";
 import { BACKEND_LOOM, getLoomEditorManifest } from "@hmip/panel-api";
 import type { HomeAssistant, PanelInfo, EntryInfo, UserPermissions } from "./types";
 import type { BreadcrumbItem } from "./components/breadcrumb";
@@ -120,6 +121,8 @@ export class HomematicConfigPanel extends LitElement {
   /** The editor's channel number and sub-page, on a loom entry. */
   @state() private _loomChannel?: number;
   @state() private _loomSub?: string;
+  @state() private _loomLink?: { sender: string; receiver: string };
+  @state() private _loomWizard?: string;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -155,6 +158,7 @@ export class HomematicConfigPanel extends LitElement {
     const senderAddress = params.get("sender") || "";
     const receiverAddress = params.get("receiver") || "";
     const loomSub = params.get("sub") || undefined;
+    const loomWizard = params.get("wizard") ?? undefined;
 
     // Only an entry this panel actually serves. A URL can name any id —
     // an old bookmark, an unloaded entry, or a loom entry the picker left
@@ -193,6 +197,11 @@ export class HomematicConfigPanel extends LitElement {
           device,
           loomChannel: Number.isNaN(n) ? undefined : n,
           loomSub,
+          loomLink:
+            senderAddress && receiverAddress
+              ? { sender: senderAddress, receiver: receiverAddress }
+              : undefined,
+          loomWizard,
         });
       } else {
         this._navigateTo(device ? "device-detail" : "device-list", { device, interfaceId });
@@ -241,6 +250,11 @@ export class HomematicConfigPanel extends LitElement {
     if (this._view === "loom-editor") {
       if (this._loomChannel !== undefined) params.set("channel", String(this._loomChannel));
       if (this._loomSub) params.set("sub", this._loomSub);
+      if (this._loomLink) {
+        params.set("sender", this._loomLink.sender);
+        params.set("receiver", this._loomLink.receiver);
+      }
+      if (this._loomWizard !== undefined) params.set("wizard", this._loomWizard);
     }
 
     const hash = params.toString();
@@ -349,9 +363,29 @@ export class HomematicConfigPanel extends LitElement {
           loomChannel: target.channel,
           loomSub: target.sub,
         });
-        if (target.fallbackFrom) {
+        return;
+      case "link-profile":
+      case "link-wizard":
+        if (target.address !== this._selectedDevice) this._selectedDeviceName = "";
+        // An editor older than openccu-loom 0.111.0 has no link pages: it
+        // lands on the device's links and the user learns why.
+        if (!loomEditorShowsLinkPages()) {
+          this._navigateTo("loom-editor", {
+            device: target.address,
+            loomChannel: undefined,
+            loomSub: "links",
+          });
           showToast(this, { message: this._l("loom_editor.link_page_fallback") });
+          return;
         }
+        this._navigateTo("loom-editor", {
+          device: target.address,
+          loomChannel: undefined,
+          loomSub: undefined,
+          ...(target.kind === "link-profile"
+            ? { loomLink: { sender: target.sender, receiver: target.receiver } }
+            : { loomWizard: target.query }),
+        });
         return;
       case "unsupported":
         showToast(this, { message: this._l("loom_editor.unsupported_route") });
@@ -407,6 +441,8 @@ export class HomematicConfigPanel extends LitElement {
       receiverChannelTypeLabel?: string;
       loomChannel?: number;
       loomSub?: string;
+      loomLink?: { sender: string; receiver: string };
+      loomWizard?: string;
     },
   ): void {
     this._ensureView(view);
@@ -434,6 +470,10 @@ export class HomematicConfigPanel extends LitElement {
     // device clears the channel and sub-page the previous one was on.
     if (detail && "loomChannel" in detail) this._loomChannel = detail.loomChannel;
     if (detail && "loomSub" in detail) this._loomSub = detail.loomSub;
+    // A link page is shown only by the navigation that names it: any other
+    // move, the editor's own included, returns to the device page.
+    this._loomLink = view === "loom-editor" ? detail?.loomLink : undefined;
+    this._loomWizard = view === "loom-editor" ? detail?.loomWizard : undefined;
     this._updateUrlHash();
   }
 
@@ -662,6 +702,8 @@ export class HomematicConfigPanel extends LitElement {
                 .address=${this._selectedDevice}
                 .channel=${this._loomChannel}
                 .sub=${this._loomSub}
+                .link=${this._loomLink}
+                .linkWizard=${this._loomWizard}
                 @loom-navigate=${this._onLoomNavigate}
               ></hm-loom-device-editor>
             </div>`,
