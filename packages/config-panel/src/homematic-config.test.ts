@@ -32,6 +32,35 @@ class FakeLoomEditor extends HTMLElement {
 }
 customElements.define("loom-device-editor", FakeLoomEditor);
 
+/**
+ * Gives the fake element the accessors an editor from openccu-loom 0.111.0
+ * on carries for its link pages; without them it stands for an older one.
+ */
+function withLinkPages(): () => void {
+  for (const name of ["link", "linkWizard"]) {
+    const store = new WeakMap<object, unknown>();
+    Object.defineProperty(FakeLoomEditor.prototype, name, {
+      configurable: true,
+      get() {
+        return store.get(this) ?? null;
+      },
+      set(v: unknown) {
+        store.set(this, v);
+      },
+    });
+  }
+  return () => {
+    delete (FakeLoomEditor.prototype as unknown as Record<string, unknown>).link;
+    delete (FakeLoomEditor.prototype as unknown as Record<string, unknown>).linkWizard;
+  };
+}
+
+function navigate(view: HTMLElement, route: string): void {
+  view.dispatchEvent(
+    new CustomEvent("loom-navigate", { detail: { route }, bubbles: true, composed: true }),
+  );
+}
+
 interface Entry {
   id: string;
   backend: string;
@@ -215,26 +244,87 @@ describe("homematic-config on loom entries", () => {
     expect(window.location.hash).toContain("sub=schedule");
   });
 
-  it("lands a link profile route on the sender's links and says why", async () => {
+  describe("with an editor that ships the link pages", () => {
+    let restore: () => void;
+    beforeEach(() => {
+      restore = withLinkPages();
+    });
+    afterEach(() => restore());
+
+    it("opens a link's profile page in the editor and keeps it in the URL", async () => {
+      const panel = await mountPanel(hassFor([{ id: "loom", backend: "openccu-loom" }]));
+      await selectDevice(panel, "000ABCDE");
+      const view = await editorView(panel);
+      const toasts = eventSpy<{ message: string }>(panel, "hass-notification");
+
+      navigate(view, "#/links/000BBBBB%3A1/000CCCCC%3A2");
+      await panel.updateComplete;
+
+      expect(view.address).toBe("000BBBBB");
+      expect(view.link).toEqual({ sender: "000BBBBB:1", receiver: "000CCCCC:2" });
+      expect(view.linkWizard).toBeUndefined();
+      const hash = new URLSearchParams(window.location.hash.slice(1));
+      expect(hash.get("sender")).toBe("000BBBBB:1");
+      expect(hash.get("receiver")).toBe("000CCCCC:2");
+      expect(toasts).toEqual([]);
+    });
+
+    it("opens the link wizard with its query, and a move to the device leaves it", async () => {
+      const panel = await mountPanel(hassFor([{ id: "loom", backend: "openccu-loom" }]));
+      await selectDevice(panel, "000ABCDE");
+      const view = await editorView(panel);
+
+      navigate(view, "#/links/new?sender=000ABCDE%3A1");
+      await panel.updateComplete;
+      expect(view.linkWizard).toBe("sender=000ABCDE%3A1");
+      expect(view.link).toBeUndefined();
+      expect(new URLSearchParams(window.location.hash.slice(1)).get("wizard")).toBe(
+        "sender=000ABCDE%3A1",
+      );
+
+      // The wizard's way out (Create, Cancel) is the device's links tab.
+      navigate(view, "#/devices/000ABCDE?tab=links");
+      await panel.updateComplete;
+      expect(view.linkWizard).toBeUndefined();
+      expect(view.sub).toBe("links");
+      expect(window.location.hash).not.toContain("wizard=");
+    });
+
+    it("restores a link's profile page and the wizard from the URL", async () => {
+      window.history.replaceState(
+        null,
+        "",
+        "/#view=loom-editor&entry=loom&device=000BBBBB&sender=000BBBBB%3A1&receiver=000CCCCC%3A2",
+      );
+      const panel = await mountPanel(hassFor([{ id: "loom", backend: "openccu-loom" }]));
+      const view = await editorView(panel);
+      expect(view.link).toEqual({ sender: "000BBBBB:1", receiver: "000CCCCC:2" });
+
+      window.history.replaceState(
+        null,
+        "",
+        "/#view=loom-editor&entry=loom&device=000ABCDE&wizard=device%3D000ABCDE",
+      );
+      const again = await mountPanel(hassFor([{ id: "loom", backend: "openccu-loom" }]));
+      const view2 = await editorView(again);
+      expect(view2.linkWizard).toBe("device=000ABCDE");
+      expect(view2.link).toBeUndefined();
+    });
+  });
+
+  it("lands a link route on the device's links and says why when the editor predates the link pages", async () => {
     const panel = await mountPanel(hassFor([{ id: "loom", backend: "openccu-loom" }]));
     await selectDevice(panel, "000ABCDE");
     const view = await editorView(panel);
     const toasts = eventSpy<{ message: string }>(panel, "hass-notification");
 
-    view.dispatchEvent(
-      new CustomEvent("loom-navigate", {
-        detail: { route: "#/links/000BBBBB%3A1/000CCCCC%3A2" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    navigate(view, "#/links/000BBBBB%3A1/000CCCCC%3A2");
     await panel.updateComplete;
 
     expect(view.address).toBe("000BBBBB");
     expect(view.sub).toBe("links");
-    expect(toasts.map((t) => t.detail.message)).toEqual([
-      expect.stringContaining("edited in the openccu-loom UI"),
-    ]);
+    expect(view.link).toBeUndefined();
+    expect(toasts.map((t) => t.detail.message)).toEqual([expect.stringContaining("0.111.0")]);
   });
 
   it("goes back to the device list for the editor's devices route", async () => {

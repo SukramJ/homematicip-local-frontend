@@ -19,6 +19,8 @@ class FakeLoomEditor extends HTMLElement {
   address = "";
   channel?: number;
   sub?: string;
+  link: { sender: string; receiver: string } | null = null;
+  linkWizard: string | null = null;
   locale = "";
   dark = false;
   skin = "";
@@ -129,6 +131,24 @@ describe("hm-loom-device-editor", () => {
 
     expect(editorIn(view)).toBe(editor);
     expect(editor!.address).toBe("000FFFFF");
+    expect(FakeLoomEditor.instances).toHaveLength(1);
+  });
+
+  it("hands the editor the link page to show, and clears it again", async () => {
+    const view = await mountView(hassWith({ available: true, module_url: MODULE_URL }));
+    const editor = editorIn(view)!;
+    expect(editor.link).toBeNull();
+    expect(editor.linkWizard).toBeNull();
+
+    await update(view, { link: { sender: "000ABCDE:1", receiver: "000FFFFF:2" } });
+    expect(editor.link).toEqual({ sender: "000ABCDE:1", receiver: "000FFFFF:2" });
+
+    await update(view, { link: undefined, linkWizard: "device=000ABCDE" });
+    expect(editor.link).toBeNull();
+    expect(editor.linkWizard).toBe("device=000ABCDE");
+
+    await update(view, { linkWizard: undefined });
+    expect(editor.linkWizard).toBeNull();
     expect(FakeLoomEditor.instances).toHaveLength(1);
   });
 

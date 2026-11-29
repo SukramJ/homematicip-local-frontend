@@ -13,6 +13,8 @@ interface LoomDeviceEditorElement extends HTMLElement {
   address: string;
   channel: number | undefined;
   sub: string | undefined;
+  link: { sender: string; receiver: string } | null;
+  linkWizard: string | null;
   locale: string;
   dark: boolean;
   skin: "ha" | "loom";
@@ -21,10 +23,24 @@ interface LoomDeviceEditorElement extends HTMLElement {
 type LoadState = "idle" | "loading" | "ready" | "unavailable" | "failed";
 
 /**
+ * Whether the `<loom-device-editor>` this page runs shows the link profile
+ * page and the link wizard. The element takes them as `link` / `linkWizard`
+ * from openccu-loom 0.111.0 on, as accessors on its class; an older one has
+ * neither and shows the device page whatever the panel sets. Asked of the
+ * defined element, not of the daemon: after a daemon update the page keeps
+ * the module it loaded first until it reloads.
+ */
+export function loomEditorShowsLinkPages(): boolean {
+  const ctor = customElements.get("loom-device-editor");
+  return !!ctor && "link" in ctor.prototype && "linkWizard" in ctor.prototype;
+}
+
+/**
  * Hosts openccu-loom's own device editor for a loom-backed entry.
  *
  * The daemon ships its device page — configuration, channels, direct links,
- * schedule, change log — as the web component `<loom-device-editor>`. The
+ * schedule, change log — and the pages of a direct link (its profile page,
+ * the link wizard) as the web component `<loom-device-editor>`. The
  * integration serves the module from Home Assistant's origin
  * (`homematicip_local/loom/editor/manifest` names the URL) and relays every
  * REST call the component makes, so this view only loads the module, creates
@@ -42,6 +58,10 @@ export class HmLoomDeviceEditor extends LitElement {
   @property() public address = "";
   @property({ attribute: false }) public channel?: number;
   @property() public sub?: string;
+  /** The direct link whose profile page the editor shows, by sender and receiver channel. */
+  @property({ attribute: false }) public link?: { sender: string; receiver: string };
+  /** The link wizard's query; set, the editor shows the wizard. */
+  @property() public linkWizard?: string;
 
   /**
    * Loads the component module, which defines `<loom-device-editor>` on
@@ -135,6 +155,8 @@ export class HmLoomDeviceEditor extends LitElement {
     if (editor.address !== this.address) editor.address = this.address;
     editor.channel = this.channel;
     editor.sub = this.sub;
+    editor.link = this.link ?? null;
+    editor.linkWizard = this.linkWizard ?? null;
     // The element maps every language but German to English itself.
     const locale = this.hass.config.language;
     if (locale !== this._locale) {
