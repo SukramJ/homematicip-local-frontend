@@ -7,8 +7,23 @@ export interface HassEntity {
   attributes: Record<string, unknown>;
 }
 
+/**
+ * The part of Home Assistant's WebSocket connection (home-assistant-js-websocket
+ * `Connection`) a subscription needs.
+ */
+export interface HassConnection {
+  /** Starts a backend subscription; resolves with its unsubscribe once the backend accepted it. */
+  subscribeMessage<T>(
+    callback: (message: T) => void,
+    message: Record<string, unknown>,
+  ): Promise<() => Promise<void>>;
+  addEventListener(eventType: "ready", callback: () => void): void;
+  removeEventListener(eventType: "ready", callback: () => void): void;
+}
+
 export interface HomeAssistant {
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
+  connection?: HassConnection;
   states?: Record<string, HassEntity>;
   config: { language: string };
   themes?: { darkMode: boolean };

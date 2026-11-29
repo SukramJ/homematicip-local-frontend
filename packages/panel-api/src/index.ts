@@ -96,6 +96,7 @@ export {
   getLoomEditorManifest,
   loomEditorRequest,
   createLoomEditorTransport,
+  subscribeLoomEditorStream,
 } from "./loom-editor-api";
 
 // Integration API

@@ -4,6 +4,12 @@ All notable changes to the HomematicIP Local Frontend monorepo.
 
 This project does not cut a version tag per change, so entries are grouped by **date** (newest first) rather than by released version. The initial `1.0.0` baseline is retained at the end. Routine dependency bumps and CI/chore changes are omitted. Contributions from people other than the maintainer are credited with their GitHub handle next to the PR number.
 
+## 2026-11-29
+
+### Config panel — Live updates in the openccu-loom device editor
+
+The device editor on a loom entry showed what it loaded and what its own saves returned; a value changed on the device or by another client appeared only after reopening it. The panel now hands the editor the daemon's event stream through `homematicip_local/loom/editor/subscribe` (homematicip_local #1377): each frame reaches the editor as the daemon sent it, and the editor updates values, availability and pending configuration as they change. When Home Assistant's connection drops and comes back, the panel subscribes again and tells the editor to reload, since the events of the gap are gone. If the stream cannot be opened, the editor keeps working without live updates.
+
 ## 2026-11-28
 
 ### Config panel — A reload hint after the openccu-loom editor was updated
