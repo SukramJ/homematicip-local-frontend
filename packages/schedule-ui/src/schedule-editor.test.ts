@@ -11,6 +11,7 @@ import {
 import "./schedule-editor";
 import type { HmipScheduleEditor } from "./schedule-editor";
 import type { EditorTranslations, SaveScheduleDetail } from "./types";
+import { editorStyles } from "./styles/editor-styles";
 
 const weekdayShortLabels = Object.fromEntries(
   WEEKDAYS.map((weekday) => [weekday, weekday.slice(0, 2)]),
@@ -316,5 +317,73 @@ describe("hmip-schedule-editor", () => {
 
     expect(shownTemperatures(editor)).toContain("21.5");
     expect(tabs(editor).filter((tab) => tab.classList.contains("dirty"))).toHaveLength(0);
+  });
+
+  // Regression: issue #124 — the phone media queries gave the rows six grid
+  // columns for five children, so start and end time overlapped below 768 px.
+  describe("row grid", () => {
+    /** `grid-template-columns` of `selector`, per media condition ("" = no media query). */
+    const columnsBySelector = (selector: string): Map<string, string> => {
+      const style = document.createElement("style");
+      style.textContent = editorStyles.cssText;
+      document.head.append(style);
+      const result = new Map<string, string>();
+      const visit = (rules: CSSRuleList, media: string) => {
+        for (const rule of Array.from(rules)) {
+          if (rule instanceof CSSMediaRule) {
+            visit(rule.cssRules, rule.media.mediaText);
+          } else if (
+            rule instanceof CSSStyleRule &&
+            rule.selectorText.split(",").some((part) => part.trim() === selector)
+          ) {
+            const columns = rule.style.getPropertyValue("grid-template-columns");
+            if (columns) result.set(media, columns);
+          }
+        }
+      };
+      visit(style.sheet!.cssRules, "");
+      style.remove();
+      return result;
+    };
+
+    /** Number of tracks in a `grid-template-columns` value (no `repeat()` used here). */
+    const trackCount = (columns: string) =>
+      columns
+        .replace(/\([^)]*\)/g, "()")
+        .trim()
+        .split(/\s+/).length;
+
+    it("defines the row columns for desktop and both phone breakpoints", () => {
+      expect([...columnsBySelector(".time-block-editor").keys()]).toEqual([
+        "",
+        "(max-width: 768px)",
+        "(max-width: 480px)",
+      ]);
+    });
+
+    it("gives a read-only row one column per child at every breakpoint", async () => {
+      const editor = await mountEditor();
+      const children = rows(editor)[0].children.length;
+
+      for (const [media, columns] of columnsBySelector(".time-block-editor")) {
+        expect({ media, tracks: trackCount(columns) }).toEqual({ media, tracks: children });
+      }
+    });
+
+    it("gives a row in inline-edit mode one column per child at every breakpoint", async () => {
+      const editor = await mountEditor();
+      await click(queryAll(editableRows(editor)[0], ".slot-actions ha-button")[0], editor);
+      const children = query(editor, ".time-block-editor.editing")!.children.length;
+
+      for (const [media, columns] of columnsBySelector(".time-block-editor")) {
+        expect({ media, tracks: trackCount(columns) }).toEqual({ media, tracks: children });
+      }
+    });
+
+    it("lays the column header out on the same grid as the rows", () => {
+      expect(columnsBySelector(".time-block-header")).toEqual(
+        columnsBySelector(".time-block-editor"),
+      );
+    });
   });
 });
