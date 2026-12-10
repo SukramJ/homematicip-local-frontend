@@ -280,11 +280,6 @@ export const editorStyles = css`
     opacity: 0.5;
   }
 
-  .block-number {
-    font-weight: 500;
-    color: var(--secondary-text-color);
-  }
-
   .time-input,
   .temp-input {
     padding: 6px 8px;
@@ -366,14 +361,20 @@ export const editorStyles = css`
       max-height: 400px;
     }
 
+    /* One track per row child: start, end, temperature, actions, colour.
+       The header shares the grid so its labels stay above their values. */
+    .time-block-header,
     .time-block-editor {
-      grid-template-columns: 30px 1fr 70px 40px 44px 20px;
+      grid-template-columns: minmax(56px, 90px) minmax(56px, 90px) minmax(64px, 80px) 1fr 20px;
       gap: 6px;
-      padding: 10px 6px;
     }
 
-    .block-number {
-      font-size: 13px;
+    .time-block-header {
+      padding: 8px 6px;
+    }
+
+    .time-block-editor {
+      padding: 10px 6px;
     }
 
     .time-input,
@@ -403,14 +404,11 @@ export const editorStyles = css`
 
   /* Small mobile devices (portrait phones) */
   @media (max-width: 480px) {
+    .time-block-header,
     .time-block-editor {
-      grid-template-columns: 25px 1fr 60px 35px 44px 16px;
+      grid-template-columns: minmax(48px, 72px) minmax(48px, 72px) minmax(56px, 72px) 1fr 16px;
       gap: 4px;
       padding: 8px 4px;
-    }
-
-    .block-number {
-      font-size: 12px;
     }
 
     .editor-header h3 {
