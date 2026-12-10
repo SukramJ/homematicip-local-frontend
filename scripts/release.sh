@@ -46,7 +46,7 @@ case "$PACKAGE" in
     ;;
   status-card)
     STANDALONE="../homematicip_local"
-    FILENAME="homematicip-local-status-card.js"
+    FILENAME="homematicip-local-all-cards.js"
     PKG_DIR="packages/status-card"
     TAG_PREFIX="status-card-v"
     DEPLOY_SUBDIR="custom_components/homematicip_local/frontend"
