@@ -455,5 +455,70 @@
     "unsupported_route": "Diese Seite des Geräte-Editors ist in Home Assistant nicht verfügbar.",
     "reload_hint": "Der Geräte-Editor wurde aktualisiert. Lade die Seite neu, um die neue Version zu verwenden.",
     "reload": "Neu laden"
+  },
+  "feature_overview": {
+    "title": "Backend-Funktionen",
+    "show": "Alle Funktionen anzeigen",
+    "system": "Ihr System",
+    "features": "Funktionen",
+    "compare_all": "Alle Systeme vergleichen",
+    "variant": "System",
+    "variant_unknown": "Unbekannt",
+    "path": "Verbindung",
+    "backend": "Backend",
+    "version": "Version",
+    "interfaces": "Schnittstellen",
+    "value_change": "Systemvariablen-Push (ValueChange)",
+    "value_change_yes": "Unterstützt",
+    "value_change_no": "Nicht unterstützt",
+    "feature": "Funktion",
+    "state": "Auf diesem System",
+    "supported": "Unterstützt",
+    "conditional": "Unter Bedingungen",
+    "unsupported": "Nicht unterstützt",
+    "every_seconds": "alle {seconds} s",
+    "available": "Verfügbar",
+    "available_of": "{available} von {total}",
+    "delivery_label": "Gepusht / abgefragt",
+    "push_poll_count": "{push} / {poll}",
+    "delivery": {
+      "push": "Push",
+      "poll": "Abfrage",
+      "hybrid": "Push + Abfrage",
+      "on_demand": "Bei Bedarf"
+    },
+    "reasons": {
+      "not_supported_by_system": "Nicht unterstützt",
+      "not_configured": "Nicht aktiviert",
+      "not_ready": "Noch nicht bereit",
+      "probe_failed": "Von der CCU nicht angeboten",
+      "missing_scope": "Berechtigung fehlt",
+      "addon_not_running": "Add-on läuft nicht"
+    },
+    "groups": {
+      "hub": "Hub",
+      "system": "System",
+      "device": "Geräte",
+      "taxonomy": "Räume & Gewerke",
+      "heating_groups": "Heizgruppen",
+      "install_mode": "Anlernen",
+      "radio": "Funk",
+      "loom": "openccu-loom",
+      "other": "Sonstige"
+    },
+    "unlock": {
+      "config": "Option „{name}“ einschalten",
+      "path": "Auch verfügbar: {path}",
+      "variants": "Angeboten von: {variants}",
+      "addon": "Add-on „{name}“ läuft",
+      "scope": "Berechtigung „{name}“",
+      "requires": "Erfordert: {name}"
+    },
+    "config": {
+      "enable_sysvar_scan": "Systemvariablen-Import aktivieren",
+      "enable_program_scan": "Programm-Import aktivieren",
+      "sysvar_value_change": "Experimentelle Funktionen: SYSVAR_VALUE_CHANGE",
+      "mqtt": "MQTT aktivieren"
+    }
   }
 }

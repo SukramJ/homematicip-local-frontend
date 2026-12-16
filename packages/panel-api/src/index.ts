@@ -31,6 +31,15 @@ export type {
   IncidentSummary,
   IncidentsResult,
   DeviceStatistics,
+  LocalizedText,
+  FeatureDelivery,
+  FeatureCatalogCell,
+  FeatureCatalogFeature,
+  FeatureCatalogVariant,
+  FeatureCatalog,
+  FeatureUnlock,
+  FeatureState,
+  FeatureOverview,
   InboxDevice,
   ServiceMessage,
   AlarmMessage,
@@ -104,6 +113,7 @@ export {
   clearIncidents,
   clearCache,
   getDeviceStatistics,
+  getFeatureOverview,
 } from "./integration-api";
 
 // Radio Levels

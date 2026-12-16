@@ -330,6 +330,87 @@ export interface DeviceStatistics {
   by_interface: Record<string, { total: number; unreachable: number; firmware_updatable: number }>;
 }
 
+// --- Feature overview (homematicip_local/integration/get_feature_overview) ---
+
+/** A text in the catalog's languages, keyed by language code (`en`, `de`). */
+export type LocalizedText = Record<string, string>;
+
+/** How a feature's data reaches the central. */
+export type FeatureDelivery = "push" | "poll" | "hybrid" | "on_demand";
+
+/** Support of one feature in one catalog column (`<variant>/<path>`). */
+export interface FeatureCatalogCell {
+  status: "supported" | "conditional" | "unsupported";
+  /** What a `conditional` cell needs. */
+  requires?: FeatureUnlock[];
+}
+
+export interface FeatureCatalogFeature {
+  key: string;
+  group: string;
+  origin: string;
+  delivery: FeatureDelivery;
+  name: LocalizedText;
+  /** One cell per `<variant>/<path>`; a missing cell counts as unsupported. */
+  support: Record<string, FeatureCatalogCell>;
+}
+
+export interface FeatureCatalogVariant {
+  name: LocalizedText;
+  note?: LocalizedText;
+  /** The access paths the variant is reachable on, in catalog order. */
+  paths: string[];
+}
+
+/** The openccu-data feature catalog, as the integration ships it. */
+export interface FeatureCatalog {
+  schema_version: number;
+  paths: Record<string, { name: LocalizedText }>;
+  /** Variant key to variant, in catalog order. */
+  variants: Record<string, FeatureCatalogVariant>;
+  features: FeatureCatalogFeature[];
+}
+
+/**
+ * A hint what would make a feature available: a catalog requirement
+ * (`addon`, `backend`, `capability`, `config`, `scope`, `system`), another
+ * variant (`variant`) or the other access path (`path`).
+ */
+export interface FeatureUnlock {
+  kind: string;
+  value: string;
+  note?: LocalizedText;
+}
+
+/** The runtime state of one catalog feature on the entry's backend. */
+export interface FeatureState {
+  key: string;
+  available: boolean;
+  /** Why it is not available; null when it is. */
+  reason: string | null;
+  delivery: FeatureDelivery;
+  /** Present only when the interval is known. */
+  poll_interval_s?: number;
+  unlock: FeatureUnlock[];
+}
+
+/** What the entry's backend is and offers, with the catalog to compare. */
+export interface FeatureOverview {
+  backend: string | null;
+  /** The catalog variant of the own system, or `unknown`. */
+  variant: string;
+  /** The catalog access path: `direct` (aiohomematic) or `loom`. */
+  path: string;
+  ccu_type: string;
+  is_ha_app: boolean;
+  version: string;
+  interfaces: string[];
+  polled_interfaces: string[];
+  value_change_supported: boolean | null;
+  features: FeatureState[];
+  catalog: FeatureCatalog;
+}
+
 // --- CCU types ---
 
 export interface InboxDevice {

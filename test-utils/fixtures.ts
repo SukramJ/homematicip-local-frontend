@@ -9,6 +9,8 @@
 import type {
   ChannelInfo,
   DeviceInfo,
+  FeatureCatalog,
+  FeatureOverview,
   FormParameter,
   FormSchema,
   FormSection,
@@ -92,6 +94,110 @@ export function userPermissions(overrides: Partial<UserPermissions> = {}): UserP
     is_admin: true,
     permissions: [],
     backend: "CCU",
+    ...overrides,
+  };
+}
+
+/**
+ * A small feature catalog in the shape openccu-data ships: OpenCCU on both
+ * paths, CCU-Jack direct only; two groups, one conditional cell.
+ */
+export function featureCatalog(overrides: Partial<FeatureCatalog> = {}): FeatureCatalog {
+  return {
+    schema_version: 1,
+    paths: {
+      direct: { name: { en: "Direct (aiohomematic)", de: "Direkt (aiohomematic)" } },
+      loom: { name: { en: "Via openccu-loom", de: "Über openccu-loom" } },
+    },
+    variants: {
+      openccu: { name: { en: "OpenCCU", de: "OpenCCU" }, paths: ["direct", "loom"] },
+      ccu_jack: { name: { en: "CCU-Jack", de: "CCU-Jack" }, paths: ["direct"] },
+    },
+    features: [
+      {
+        key: "hub.sysvars",
+        group: "hub",
+        origin: "loom",
+        delivery: "poll",
+        name: { en: "System variables", de: "Systemvariablen" },
+        support: {
+          "openccu/direct": { status: "supported" },
+          "openccu/loom": { status: "supported" },
+          "ccu_jack/direct": { status: "unsupported" },
+        },
+      },
+      {
+        key: "hub.sysvars.push",
+        group: "hub",
+        origin: "loom",
+        delivery: "push",
+        name: { en: "Pushed system variable values", de: "Gepushte Systemvariablen-Werte" },
+        support: {
+          "openccu/direct": {
+            status: "conditional",
+            requires: [
+              {
+                kind: "capability",
+                value: "valuechange",
+                note: { en: "OpenCCU nightly", de: "OpenCCU nightly" },
+              },
+            ],
+          },
+          "openccu/loom": { status: "supported" },
+          "ccu_jack/direct": { status: "unsupported" },
+        },
+      },
+      {
+        key: "device.values.push",
+        group: "device",
+        origin: "catalog",
+        delivery: "push",
+        name: { en: "Pushed device values", de: "Gepushte Gerätewerte" },
+        support: {
+          "openccu/direct": { status: "supported" },
+          "openccu/loom": { status: "supported" },
+          "ccu_jack/direct": { status: "supported" },
+        },
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/** The feature overview of an OpenCCU on the direct path. */
+export function featureOverview(overrides: Partial<FeatureOverview> = {}): FeatureOverview {
+  return {
+    backend: "CCU",
+    variant: "openccu",
+    path: "direct",
+    ccu_type: "OpenCCU",
+    is_ha_app: false,
+    version: "3.89.14",
+    interfaces: ["BidCos-RF", "HmIP-RF"],
+    polled_interfaces: [],
+    value_change_supported: null,
+    features: [
+      {
+        key: "hub.sysvars",
+        available: true,
+        reason: null,
+        delivery: "poll",
+        poll_interval_s: 30,
+        unlock: [],
+      },
+      {
+        key: "hub.sysvars.push",
+        available: false,
+        reason: "not_configured",
+        delivery: "push",
+        unlock: [
+          { kind: "config", value: "SYSVAR_VALUE_CHANGE" },
+          { kind: "path", value: "loom" },
+        ],
+      },
+      { key: "device.values.push", available: true, reason: null, delivery: "push", unlock: [] },
+    ],
+    catalog: featureCatalog(),
     ...overrides,
   };
 }

@@ -4,6 +4,7 @@ import type {
   ThrottleStats,
   IncidentsResult,
   DeviceStatistics,
+  FeatureOverview,
 } from "./types";
 
 export async function getSystemHealth(
@@ -67,6 +68,20 @@ export async function getDeviceStatistics(
 ): Promise<DeviceStatistics> {
   return hass.callWS<DeviceStatistics>({
     type: "homematicip_local/integration/get_device_statistics",
+    entry_id: entryId,
+  });
+}
+
+/**
+ * Return what the entry's backend is and offers, with the feature catalog to
+ * compare; the same shape on a direct and on a loom entry.
+ */
+export async function getFeatureOverview(
+  hass: HomeAssistant,
+  entryId: string,
+): Promise<FeatureOverview> {
+  return hass.callWS<FeatureOverview>({
+    type: "homematicip_local/integration/get_feature_overview",
     entry_id: entryId,
   });
 }

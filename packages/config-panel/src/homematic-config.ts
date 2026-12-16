@@ -91,6 +91,7 @@ type PanelView =
   | "device-schedule"
   | "loom-editor"
   | "integration-dashboard"
+  | "feature-overview"
   | "ccu-dashboard";
 
 @safeCustomElement("homematic-config")
@@ -416,6 +417,9 @@ export class HomematicConfigPanel extends LitElement {
       case "integration-dashboard":
         await import("./views/integration-dashboard");
         break;
+      case "feature-overview":
+        await import("./views/feature-overview");
+        break;
       case "change-history":
         await import("./views/change-history");
         break;
@@ -530,6 +534,12 @@ export class HomematicConfigPanel extends LitElement {
     const items: BreadcrumbItem[] = [];
     const devicesLabel = this._l("tabs.devices");
 
+    if (this._view === "feature-overview") {
+      return [
+        { label: this._l("tabs.integration"), view: "integration-dashboard" },
+        { label: this._l("feature_overview.title") },
+      ];
+    }
     if (this._view === "device-list" || this._tab !== "devices") return items;
     // The daemon's editor brings its own breadcrumb, with the device's name
     // and a link back to the list (`loom-navigate` to `#/devices`).
@@ -648,7 +658,21 @@ export class HomematicConfigPanel extends LitElement {
             <hm-integration-dashboard
               .hass=${this.hass}
               .entryId=${this._entryId}
+              @show-feature-overview=${() => this._navigateTo("feature-overview")}
             ></hm-integration-dashboard>
+          </div>`,
+        )}
+      `;
+    }
+
+    if (this._view === "feature-overview") {
+      return html`
+        ${this._renderToolbar()} ${this._renderEntrySelector()} ${this._renderTabs()}
+        ${this._renderBreadcrumb()}
+        ${keyed(
+          this._view,
+          html`<div class="view-content">
+            <hm-feature-overview .hass=${this.hass} .entryId=${this._entryId}></hm-feature-overview>
           </div>`,
         )}
       `;
