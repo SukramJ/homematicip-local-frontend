@@ -4,6 +4,16 @@ All notable changes to the HomematicIP Local Frontend monorepo.
 
 This project does not cut a version tag per change, so entries are grouped by **date** (newest first) rather than by released version. The initial `1.0.0` baseline is retained at the end. Routine dependency bumps and CI/chore changes are omitted. Contributions from people other than the maintainer are credited with their GitHub handle next to the PR number.
 
+## 2026-12-16
+
+### Config panel — Backend features on the Integration tab
+
+The Integration tab gets a "Backend features" card: which system the entry talks to (CCU, OpenCCU, OpenCCU HA app, CCU-Jack, Homegear, OpenCCU Lite), on which connection (direct or via openccu-loom), how many catalog features are available and how many of those are pushed or polled. "Show all features" opens a page with every feature, grouped as in the catalog: its state on this system, push or poll (with the poll interval), and for a missing feature the reason and what would unlock it — an integration option by its name in the options dialog, the other connection, or the systems that offer it. Next to the own state the page shows the catalog cells of the own system for both connections, the own column highlighted; "Compare all systems" adds every system. On a phone only the own state is shown. The data comes from `homematicip_local/integration/get_feature_overview` (homematicip_local #1459), the same shape on a direct and on a loom entry; when the command is missing the card stays hidden.
+
+### Panel API — `getFeatureOverview`
+
+`getFeatureOverview(hass, entryId)` and the `FeatureOverview` types (`FeatureState`, `FeatureUnlock`, `FeatureCatalog`, …) mirror `FeatureOverview.as_dict()` of aiohomematic and openccu-loom-client, catalog included.
+
 ## 2026-11-29
 
 ### Panel API — Functions for removed integration commands dropped

@@ -11,6 +11,7 @@ import {
   clearIncidents,
   clearCache,
   getDeviceStatistics,
+  getFeatureOverview,
 } from "../panel-api";
 import type { HomeAssistant } from "../types";
 import type {
@@ -18,7 +19,9 @@ import type {
   ThrottleStats,
   IncidentsResult,
   DeviceStatistics,
+  FeatureOverview,
 } from "../panel-api";
+import { catalogText } from "./feature-overview-text";
 import { loadEntryEntityIds, getRadioLevels, dcLevelClass, csLevelClass } from "@hmip/panel-api";
 
 @safeCustomElement("hm-integration-dashboard")
@@ -33,6 +36,7 @@ export class HmIntegrationDashboard extends LitElement {
   @state() private _loading = true;
   @state() private _error = "";
   @state() private _entryEntityIds?: Set<string>;
+  @state() private _features: FeatureOverview | null = null;
 
   private _pollTimer?: ReturnType<typeof setTimeout>;
   private static readonly _POLL_INTERVAL_FAST = 5000;
@@ -43,6 +47,7 @@ export class HmIntegrationDashboard extends LitElement {
     if (changedProps.has("entryId") && this.entryId) {
       this._stopPolling();
       this._fetchAll();
+      this._fetchFeatures();
     }
   }
 
@@ -102,6 +107,76 @@ export class HmIntegrationDashboard extends LitElement {
     }
   }
 
+  /**
+   * Load the feature overview once per entry. It changes only with the
+   * backend's configuration, so it is not polled; a failure hides the card
+   * instead of failing the dashboard.
+   */
+  private async _fetchFeatures(): Promise<void> {
+    const entryId = this.entryId;
+    this._features = null;
+    try {
+      const overview = await getFeatureOverview(this.hass, entryId);
+      if (entryId === this.entryId) this._features = overview;
+    } catch {
+      // the card stays hidden
+    }
+  }
+
+  private _showFeatureOverview(): void {
+    this.dispatchEvent(new CustomEvent("show-feature-overview", { bubbles: true, composed: true }));
+  }
+
+  private _renderFeaturesCard() {
+    const overview = this._features;
+    if (!overview) return nothing;
+    const lang = this.hass.config.language ?? "en";
+    const variant = catalogText(overview.catalog.variants[overview.variant]?.name, lang);
+    const path = catalogText(overview.catalog.paths[overview.path]?.name, lang) || overview.path;
+    const available = overview.features.filter((f) => f.available);
+    const pushed = available.filter((f) => f.delivery === "push").length;
+    const polled = available.length - pushed;
+    return html`
+      <ha-card class="features-card">
+        <div class="card-header">${this._l("feature_overview.title")}</div>
+        <div class="card-content">
+          <div class="kv-grid">
+            <div class="kv-item">
+              <span class="kv-label">${this._l("feature_overview.variant")}</span>
+              <span class="kv-value"
+                >${variant || this._l("feature_overview.variant_unknown")}</span
+              >
+            </div>
+            <div class="kv-item">
+              <span class="kv-label">${this._l("feature_overview.path")}</span>
+              <span class="kv-value">${path}</span>
+            </div>
+            <div class="kv-item">
+              <span class="kv-label">${this._l("feature_overview.available")}</span>
+              <span class="kv-value available-count"
+                >${this._l("feature_overview.available_of", {
+                  available: available.length,
+                  total: overview.features.length,
+                })}</span
+              >
+            </div>
+            <div class="kv-item">
+              <span class="kv-label">${this._l("feature_overview.delivery_label")}</span>
+              <span class="kv-value delivery-count"
+                >${this._l("feature_overview.push_poll_count", { push: pushed, poll: polled })}</span
+              >
+            </div>
+          </div>
+          <div class="card-actions-inline">
+            <ha-button @click=${this._showFeatureOverview}
+              >${this._l("feature_overview.show")}</ha-button
+            >
+          </div>
+        </div>
+      </ha-card>
+    `;
+  }
+
   private _l(key: string, params?: Record<string, string | number>): string {
     return localize(this.hass, key, params);
   }
@@ -157,8 +232,9 @@ export class HmIntegrationDashboard extends LitElement {
     }
 
     return html`
-      ${this._renderHealthCard()} ${this._renderDeviceStatsCard()} ${this._renderRadioLevelsCard()}
-      ${this._renderThrottleCard()} ${this._renderIncidentsCard()} ${this._renderActionsCard()}
+      ${this._renderHealthCard()} ${this._renderFeaturesCard()} ${this._renderDeviceStatsCard()}
+      ${this._renderRadioLevelsCard()} ${this._renderThrottleCard()} ${this._renderIncidentsCard()}
+      ${this._renderActionsCard()}
     `;
   }
 
@@ -263,14 +339,14 @@ export class HmIntegrationDashboard extends LitElement {
                           <span class="interface-stats">
                             ${data.total} ${this._l("integration.total_short")}
                             ${
-                            data.unreachable > 0
-                              ? html`,
-                                  <span class="warn-text"
-                                    >${data.unreachable}
-                                    ${this._l("integration.unreachable_short")}</span
-                                  >`
-                              : nothing
-                          }
+                              data.unreachable > 0
+                                ? html`,
+                                    <span class="warn-text"
+                                      >${data.unreachable}
+                                      ${this._l("integration.unreachable_short")}</span
+                                    >`
+                                : nothing
+                            }
                           </span>
                         </div>
                       `,
@@ -431,6 +507,12 @@ export class HmIntegrationDashboard extends LitElement {
         border-radius: 12px;
         background: var(--primary-color);
         color: #fff;
+      }
+
+      .card-actions-inline {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 12px;
       }
 
       .kv-grid {

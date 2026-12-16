@@ -4,6 +4,7 @@ import {
   createHass,
   deviceInfo,
   eventSpy,
+  featureOverview,
   mount,
   optionsOf,
   selectOption,
@@ -502,5 +503,51 @@ describe("homematic-config on loom entries", () => {
     await vi.waitFor(() =>
       expect(panel.renderRoot.querySelector("hm-device-detail")).not.toBeNull(),
     );
+  });
+});
+
+describe("homematic-config feature overview", () => {
+  const FEATURES = "homematicip_local/integration/get_feature_overview";
+
+  const breadcrumbLabels = (panel: HomematicConfigPanel): string[] => {
+    const crumb = panel.renderRoot.querySelector("hm-breadcrumb") as
+      (HTMLElement & { items: { label: string; view?: string }[] }) | null;
+    return crumb ? crumb.items.map((i) => i.label) : [];
+  };
+
+  it("opens the overview from the integration dashboard, under the integration tab", async () => {
+    window.history.replaceState(null, "", "/#tab=integration&view=integration-dashboard&entry=ccu");
+    const hass = hassFor([{ id: "ccu", backend: "CCU" }]);
+    hass.respond(FEATURES, featureOverview());
+    const panel = await mountPanel(hass);
+    const dashboard = await vi.waitFor(() => {
+      const el = panel.renderRoot.querySelector("hm-integration-dashboard");
+      expect(el).not.toBeNull();
+      return el!;
+    });
+
+    dashboard.dispatchEvent(
+      new CustomEvent("show-feature-overview", { bubbles: true, composed: true }),
+    );
+    await panel.updateComplete;
+
+    await vi.waitFor(() =>
+      expect(panel.renderRoot.querySelector("hm-feature-overview")).not.toBeNull(),
+    );
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    expect(hash.get("view")).toBe("feature-overview");
+    expect(hash.get("tab")).toBe("integration");
+    expect(breadcrumbLabels(panel)).toEqual(["Integration", "Backend features"]);
+  });
+
+  it("restores the overview from the URL", async () => {
+    window.history.replaceState(null, "", "/#tab=integration&view=feature-overview&entry=ccu");
+    const hass = hassFor([{ id: "ccu", backend: "CCU" }]);
+    hass.respond(FEATURES, featureOverview());
+    const panel = await mountPanel(hass);
+    await vi.waitFor(() =>
+      expect(panel.renderRoot.querySelector("hm-feature-overview")).not.toBeNull(),
+    );
+    await vi.waitFor(() => expect(hass.sentOf(FEATURES).length).toBeGreaterThan(0));
   });
 });

@@ -455,5 +455,70 @@
     "unsupported_route": "This page of the device editor is not available in Home Assistant.",
     "reload_hint": "The device editor was updated. Reload the page to use the new version.",
     "reload": "Reload"
+  },
+  "feature_overview": {
+    "title": "Backend features",
+    "show": "Show all features",
+    "system": "Your system",
+    "features": "Features",
+    "compare_all": "Compare all systems",
+    "variant": "System",
+    "variant_unknown": "Unknown",
+    "path": "Connection",
+    "backend": "Backend",
+    "version": "Version",
+    "interfaces": "Interfaces",
+    "value_change": "System variable push (ValueChange)",
+    "value_change_yes": "Supported",
+    "value_change_no": "Not supported",
+    "feature": "Feature",
+    "state": "On this system",
+    "supported": "Supported",
+    "conditional": "Under conditions",
+    "unsupported": "Not supported",
+    "every_seconds": "every {seconds} s",
+    "available": "Available",
+    "available_of": "{available} of {total}",
+    "delivery_label": "Pushed / polled",
+    "push_poll_count": "{push} / {poll}",
+    "delivery": {
+      "push": "Push",
+      "poll": "Poll",
+      "hybrid": "Push + poll",
+      "on_demand": "On demand"
+    },
+    "reasons": {
+      "not_supported_by_system": "Not supported",
+      "not_configured": "Not enabled",
+      "not_ready": "Not ready yet",
+      "probe_failed": "Not offered by the CCU",
+      "missing_scope": "Permission missing",
+      "addon_not_running": "Add-on not running"
+    },
+    "groups": {
+      "hub": "Hub",
+      "system": "System",
+      "device": "Devices",
+      "taxonomy": "Rooms & functions",
+      "heating_groups": "Heating groups",
+      "install_mode": "Teach-in",
+      "radio": "Radio",
+      "loom": "openccu-loom",
+      "other": "Other"
+    },
+    "unlock": {
+      "config": "Turn on the option “{name}”",
+      "path": "Also available: {path}",
+      "variants": "Offered by: {variants}",
+      "addon": "Add-on “{name}” running",
+      "scope": "Permission “{name}”",
+      "requires": "Requires: {name}"
+    },
+    "config": {
+      "enable_sysvar_scan": "Enable system variable import",
+      "enable_program_scan": "Enable program import",
+      "sysvar_value_change": "Experimental features: SYSVAR_VALUE_CHANGE",
+      "mqtt": "Enable MQTT"
+    }
   }
 }
