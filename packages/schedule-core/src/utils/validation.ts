@@ -6,7 +6,12 @@ import type { TimeBlock, WeekdayData, SimpleWeekdayData } from "../models/climat
 import type { SimpleScheduleEntry, ScheduleDomain } from "../models/device-types";
 import { DOMAIN_FIELD_CONFIG } from "../models/device-types";
 import { timeToMinutes, isValidTime } from "./time";
-import { isValidDuration, parseDuration, isAstroCondition } from "./device-helpers";
+import {
+  isValidDuration,
+  isPermanentDuration,
+  parseDuration,
+  isAstroCondition,
+} from "./device-helpers";
 
 // --- Climate Validation ---
 
@@ -325,7 +330,7 @@ export function validateEntry(
     }
   }
 
-  if (entry.duration !== null) {
+  if (entry.duration !== null && !isPermanentDuration(entry.duration)) {
     if (parseDuration(entry.duration) === null) {
       errors.push({ field: "duration", message: "Invalid duration format" });
     } else if (!isValidDuration(entry.duration)) {
@@ -336,7 +341,7 @@ export function validateEntry(
     }
   }
 
-  if (entry.ramp_time !== null) {
+  if (entry.ramp_time !== null && !isPermanentDuration(entry.ramp_time)) {
     if (parseDuration(entry.ramp_time) === null) {
       errors.push({ field: "ramp_time", message: "Invalid ramp time format" });
     } else if (!isValidDuration(entry.ramp_time)) {

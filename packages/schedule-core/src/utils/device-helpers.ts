@@ -89,10 +89,24 @@ export function isAstroCondition(condition: ConditionType): boolean {
 const DURATION_REGEX = /^(\d+(?:\.\d+)?)\s*(ms|s|min|h)$/;
 
 /**
- * Maximum factor accepted by the CCU. The device firmware caps DURATION_FACTOR
- * at 30 (factor=31 is reserved as a sentinel for "permanent" on lock channels).
- * For the duration string format used here, "permanent" is expressed as
- * `duration: null` so DURATION_BASE/FACTOR are not written at all.
+ * Reserved word for the CCU's "Dauerhaft": the (DURATION_BASE 1 h, factor 31)
+ * pair reads back as this word and the word is written as that pair, on
+ * `duration` and `ramp_time`. `null` means the field is not written at all,
+ * so the device keeps whatever it holds.
+ */
+export const PERMANENT_DURATION = "permanent";
+
+/**
+ * Check whether a duration is the reserved word for "Dauerhaft".
+ */
+export function isPermanentDuration(duration: string | null | undefined): boolean {
+  return typeof duration === "string" && duration.trim().toLowerCase() === PERMANENT_DURATION;
+}
+
+/**
+ * Maximum factor of a timed duration. Factor 31 at base 1 h is the CCU's
+ * "Dauerhaft", spelled `PERMANENT_DURATION` here, so a timed value stays at
+ * 30 per unit; validation rejects more and asks for the next-larger unit.
  */
 export const DURATION_MAX_FACTOR = 30;
 

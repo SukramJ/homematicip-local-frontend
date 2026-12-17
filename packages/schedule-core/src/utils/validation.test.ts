@@ -422,6 +422,11 @@ describe("validation", () => {
       expect(errors.some((e) => e.field === "duration")).toBe(true);
     });
 
+    it("should accept the permanent word on duration and ramp_time", () => {
+      const errors = validateEntry(makeEntry({ duration: "permanent", ramp_time: "permanent" }));
+      expect(errors.some((e) => e.field === "duration" || e.field === "ramp_time")).toBe(false);
+    });
+
     it("should accept null duration", () => {
       const errors = validateEntry(makeEntry({ duration: null }));
       expect(errors.some((e) => e.field === "duration")).toBe(false);

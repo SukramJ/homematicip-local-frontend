@@ -7,6 +7,8 @@ import {
   buildDuration,
   formatDurationDisplay,
   isValidDuration,
+  isPermanentDuration,
+  PERMANENT_DURATION,
   formatLevel,
   formatAstroTime,
   formatConditionSummary,
@@ -184,6 +186,20 @@ describe("device-helpers", () => {
 
     it("should return raw string for invalid format", () => {
       expect(formatDurationDisplay("invalid")).toBe("invalid");
+    });
+  });
+
+  describe("isPermanentDuration", () => {
+    it("should recognise the reserved word, case-insensitive", () => {
+      expect(isPermanentDuration("permanent")).toBe(true);
+      expect(isPermanentDuration(" Permanent ")).toBe(true);
+    });
+
+    it("should not treat null or a timed duration as permanent", () => {
+      expect(isPermanentDuration(null)).toBe(false);
+      expect(isPermanentDuration(undefined)).toBe(false);
+      expect(isPermanentDuration("31h")).toBe(false);
+      expect(isPermanentDuration("")).toBe(false);
     });
   });
 
@@ -632,6 +648,14 @@ describe("device-helpers", () => {
     it("should include duration when set", () => {
       const result = entryToBackend(makeEntry({ duration: "5min" }));
       expect(result.duration).toBe("5min");
+    });
+
+    it("should send the permanent word on duration and ramp_time", () => {
+      const result = entryToBackend(
+        makeEntry({ duration: PERMANENT_DURATION, ramp_time: PERMANENT_DURATION }),
+      );
+      expect(result.duration).toBe("permanent");
+      expect(result.ramp_time).toBe("permanent");
     });
 
     it("should not include ramp_time when null", () => {

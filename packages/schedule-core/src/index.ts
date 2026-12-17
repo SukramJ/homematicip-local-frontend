@@ -113,6 +113,8 @@ export {
   isValidDuration,
   getDurationLimits,
   DURATION_MAX_FACTOR,
+  PERMANENT_DURATION,
+  isPermanentDuration,
   formatLevel,
   formatAstroTime,
   formatConditionSummary,
