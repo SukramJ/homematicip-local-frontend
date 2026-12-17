@@ -11,6 +11,8 @@ import {
   parseDuration,
   buildDuration,
   getDurationLimits,
+  isPermanentDuration,
+  PERMANENT_DURATION,
   validateEntry,
 } from "@hmip/schedule-core";
 import type {
@@ -135,15 +137,17 @@ export class HmipDeviceScheduleEditor extends LitElement {
   private _renderValidationErrors() {
     return html`
       <div aria-live="polite">
-        ${this._validationErrors.length > 0
-          ? html`
-              <ha-alert alert-type="error">
-                <ul class="validation-list">
-                  ${this._validationErrors.map((err) => html`<li>${err}</li>`)}
-                </ul>
-              </ha-alert>
-            `
-          : ""}
+        ${
+          this._validationErrors.length > 0
+            ? html`
+                <ha-alert alert-type="error">
+                  <ul class="validation-list">
+                    ${this._validationErrors.map((err) => html`<li>${err}</li>`)}
+                  </ul>
+                </ha-alert>
+              `
+            : ""
+        }
       </div>
     `;
   }
@@ -205,41 +209,43 @@ export class HmipDeviceScheduleEditor extends LitElement {
           @closed=${(e: Event) => e.stopPropagation()}
         ></ha-select>
       </div>
-      ${showAstroFields
-        ? html`
-            <div class="form-group">
-              <label>${this.translations.astroSunrise}/${this.translations.astroSunset}</label>
-              <ha-select
-                .value=${this._editingEntry.astro_type || "sunrise"}
-                .options=${[
-                  { value: "sunrise", label: this.translations.astroSunrise },
-                  { value: "sunset", label: this.translations.astroSunset },
-                ]}
-                @selected=${(e: CustomEvent) => {
-                  e.stopPropagation();
-                  const value = e.detail.value as AstroType;
-                  this._updateEditingEntry({ astro_type: value });
-                }}
-                @closed=${(e: Event) => e.stopPropagation()}
-              ></ha-select>
-            </div>
-            <div class="form-group">
-              <label>${this.translations.astroOffset}</label>
-              <input
-                type="number"
-                min="-128"
-                max="127"
-                .value=${String(this._editingEntry.astro_offset_minutes)}
-                @input=${(e: Event) => {
-                  const value = parseInt((e.target as HTMLInputElement).value, 10);
-                  if (!isNaN(value)) {
-                    this._updateEditingEntry({ astro_offset_minutes: value });
-                  }
-                }}
-              />
-            </div>
-          `
-        : ""}
+      ${
+        showAstroFields
+          ? html`
+              <div class="form-group">
+                <label>${this.translations.astroSunrise}/${this.translations.astroSunset}</label>
+                <ha-select
+                  .value=${this._editingEntry.astro_type || "sunrise"}
+                  .options=${[
+                    { value: "sunrise", label: this.translations.astroSunrise },
+                    { value: "sunset", label: this.translations.astroSunset },
+                  ]}
+                  @selected=${(e: CustomEvent) => {
+                    e.stopPropagation();
+                    const value = e.detail.value as AstroType;
+                    this._updateEditingEntry({ astro_type: value });
+                  }}
+                  @closed=${(e: Event) => e.stopPropagation()}
+                ></ha-select>
+              </div>
+              <div class="form-group">
+                <label>${this.translations.astroOffset}</label>
+                <input
+                  type="number"
+                  min="-128"
+                  max="127"
+                  .value=${String(this._editingEntry.astro_offset_minutes)}
+                  @input=${(e: Event) => {
+                    const value = parseInt((e.target as HTMLInputElement).value, 10);
+                    if (!isNaN(value)) {
+                      this._updateEditingEntry({ astro_offset_minutes: value });
+                    }
+                  }}
+                />
+              </div>
+            `
+          : ""
+      }
     `;
   }
 
@@ -286,58 +292,62 @@ export class HmipDeviceScheduleEditor extends LitElement {
     return html`
       <div class="form-group">
         <label>${this.translations.stateLabel}</label>
-        ${isBinary
-          ? html`
-              <ha-select
-                .value=${String(this._editingEntry.level)}
-                .options=${[
-                  { value: "0", label: this.translations.levelOff },
-                  { value: "1", label: this.translations.levelOn },
-                ]}
-                @selected=${(e: CustomEvent) => {
-                  e.stopPropagation();
-                  const value = parseInt(e.detail.value, 10);
-                  this._updateEditingEntry({ level: value });
-                }}
-                @closed=${(e: Event) => e.stopPropagation()}
-              ></ha-select>
-            `
-          : html`
-              <div class="slider-group">
-                <ha-slider
-                  min="0"
-                  max="100"
-                  .value=${Math.round(this._editingEntry.level * 100)}
-                  @change=${(e: Event) => {
-                    const value = Number((e.target as HTMLInputElement).value);
-                    this._updateEditingEntry({ level: value / 100 });
+        ${
+          isBinary
+            ? html`
+                <ha-select
+                  .value=${String(this._editingEntry.level)}
+                  .options=${[
+                    { value: "0", label: this.translations.levelOff },
+                    { value: "1", label: this.translations.levelOn },
+                  ]}
+                  @selected=${(e: CustomEvent) => {
+                    e.stopPropagation();
+                    const value = parseInt(e.detail.value, 10);
+                    this._updateEditingEntry({ level: value });
                   }}
-                ></ha-slider>
-                <span class="slider-value">${Math.round(this._editingEntry.level * 100)}%</span>
-              </div>
-            `}
+                  @closed=${(e: Event) => e.stopPropagation()}
+                ></ha-select>
+              `
+            : html`
+                <div class="slider-group">
+                  <ha-slider
+                    min="0"
+                    max="100"
+                    .value=${Math.round(this._editingEntry.level * 100)}
+                    @change=${(e: Event) => {
+                      const value = Number((e.target as HTMLInputElement).value);
+                      this._updateEditingEntry({ level: value / 100 });
+                    }}
+                  ></ha-slider>
+                  <span class="slider-value">${Math.round(this._editingEntry.level * 100)}%</span>
+                </div>
+              `
+        }
       </div>
-      ${config?.hasLevel2 && isScheduleFieldSupported("LEVEL_2", this.supportedScheduleFields)
-        ? html`
-            <div class="form-group">
-              <label>${this.translations.slat}</label>
-              <div class="slider-group">
-                <ha-slider
-                  min="0"
-                  max="100"
-                  .value=${Math.round((this._editingEntry.level_2 || 0) * 100)}
-                  @change=${(e: Event) => {
-                    const value = Number((e.target as HTMLInputElement).value);
-                    this._updateEditingEntry({ level_2: value / 100 });
-                  }}
-                ></ha-slider>
-                <span class="slider-value"
-                  >${Math.round((this._editingEntry.level_2 || 0) * 100)}%</span
-                >
+      ${
+        config?.hasLevel2 && isScheduleFieldSupported("LEVEL_2", this.supportedScheduleFields)
+          ? html`
+              <div class="form-group">
+                <label>${this.translations.slat}</label>
+                <div class="slider-group">
+                  <ha-slider
+                    min="0"
+                    max="100"
+                    .value=${Math.round((this._editingEntry.level_2 || 0) * 100)}
+                    @change=${(e: Event) => {
+                      const value = Number((e.target as HTMLInputElement).value);
+                      this._updateEditingEntry({ level_2: value / 100 });
+                    }}
+                  ></ha-slider>
+                  <span class="slider-value"
+                    >${Math.round((this._editingEntry.level_2 || 0) * 100)}%</span
+                  >
+                </div>
               </div>
-            </div>
-          `
-        : ""}
+            `
+          : ""
+      }
     `;
   }
 
@@ -398,39 +408,41 @@ export class HmipDeviceScheduleEditor extends LitElement {
         ></ha-select>
       </div>
 
-      ${lockMode === "door_lock"
-        ? html`
-            <div class="form-group">
-              <label>${this.translations.lockAction}</label>
-              <ha-select
-                .value=${this._editingEntry.lock_action || "lock_autorelock_end"}
-                .options=${lockActionOptions}
-                @selected=${(e: CustomEvent) => {
-                  e.stopPropagation();
-                  const value = e.detail.value as LockAction;
-                  if (!value) return;
-                  this._updateEditingEntry({ lock_action: value });
-                }}
-                @closed=${(e: Event) => e.stopPropagation()}
-              ></ha-select>
-            </div>
-          `
-        : html`
-            <div class="form-group">
-              <label>${this.translations.lockPermission}</label>
-              <ha-select
-                .value=${this._editingEntry.permission || "granted"}
-                .options=${permissionOptions}
-                @selected=${(e: CustomEvent) => {
-                  e.stopPropagation();
-                  const value = e.detail.value as LockPermission;
-                  if (!value) return;
-                  this._updateEditingEntry({ permission: value });
-                }}
-                @closed=${(e: Event) => e.stopPropagation()}
-              ></ha-select>
-            </div>
-          `}
+      ${
+        lockMode === "door_lock"
+          ? html`
+              <div class="form-group">
+                <label>${this.translations.lockAction}</label>
+                <ha-select
+                  .value=${this._editingEntry.lock_action || "lock_autorelock_end"}
+                  .options=${lockActionOptions}
+                  @selected=${(e: CustomEvent) => {
+                    e.stopPropagation();
+                    const value = e.detail.value as LockAction;
+                    if (!value) return;
+                    this._updateEditingEntry({ lock_action: value });
+                  }}
+                  @closed=${(e: Event) => e.stopPropagation()}
+                ></ha-select>
+              </div>
+            `
+          : html`
+              <div class="form-group">
+                <label>${this.translations.lockPermission}</label>
+                <ha-select
+                  .value=${this._editingEntry.permission || "granted"}
+                  .options=${permissionOptions}
+                  @selected=${(e: CustomEvent) => {
+                    e.stopPropagation();
+                    const value = e.detail.value as LockPermission;
+                    if (!value) return;
+                    this._updateEditingEntry({ permission: value });
+                  }}
+                  @closed=${(e: Event) => e.stopPropagation()}
+                ></ha-select>
+              </div>
+            `
+      }
     `;
   }
 
@@ -441,7 +453,7 @@ export class HmipDeviceScheduleEditor extends LitElement {
     if (!isScheduleFieldSupported("DURATION_BASE", this.supportedScheduleFields)) return html``;
 
     const parsed = this._editingEntry.duration ? parseDuration(this._editingEntry.duration) : null;
-    const isPermanent = this._editingEntry.duration === null;
+    const isPermanent = isPermanentDuration(this._editingEntry.duration);
     const durationValue = parsed?.value ?? 0;
     const durationUnit: DurationUnit = parsed?.unit ?? "s";
     const limits = getDurationLimits(durationUnit);
@@ -455,7 +467,7 @@ export class HmipDeviceScheduleEditor extends LitElement {
             @change=${(e: Event) => {
               const checked = (e.target as HTMLInputElement).checked;
               if (checked) {
-                this._updateEditingEntry({ duration: null });
+                this._updateEditingEntry({ duration: PERMANENT_DURATION });
               } else {
                 this._updateEditingEntry({ duration: buildDuration(1, durationUnit) });
               }
@@ -512,10 +524,18 @@ export class HmipDeviceScheduleEditor extends LitElement {
     const rampValue = parsed?.value ?? 0;
     const rampUnit: DurationUnit = parsed?.unit ?? "s";
     const rampLimits = getDurationLimits(rampUnit);
+    // The CCU's ramp-time editor offers no "Dauerhaft", but a device can hold
+    // it; the value is kept as read until a time is entered.
+    const rampIsPermanent = isPermanentDuration(this._editingEntry.ramp_time);
 
     return html`
       <div class="form-group">
         <label>${this.translations.rampTime}</label>
+        ${
+          rampIsPermanent
+            ? html`<div class="ramp-permanent-hint">${this.translations.permanentOn}</div>`
+            : ""
+        }
         <div class="duration-row">
           <input
             type="number"

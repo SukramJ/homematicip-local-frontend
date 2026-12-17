@@ -93,6 +93,12 @@ export const deviceEditorStyles = css`
     margin-bottom: 6px;
   }
 
+  .ramp-permanent-hint {
+    margin-bottom: 6px;
+    font-size: 14px;
+    color: var(--secondary-text-color);
+  }
+
   .duration-row ha-select {
     min-width: 80px;
     flex: 0 0 auto;

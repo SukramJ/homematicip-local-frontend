@@ -7,8 +7,8 @@ import {
   scheduleToUIEntries,
   formatLevel,
   formatDurationDisplay,
+  isPermanentDuration,
   formatConditionDisplay,
-  DOMAIN_FIELD_CONFIG,
 } from "@hmip/schedule-core";
 import type { SimpleSchedule, SimpleScheduleEntryUI, ScheduleDomain } from "@hmip/schedule-core";
 import type { DeviceListTranslations, EditEventDetail, DeleteEventDetail } from "./types";
@@ -150,9 +150,13 @@ export class HmipDeviceScheduleList extends LitElement {
       return html`
         <div class="no-data">
           <p>${this.translations.noScheduleEvents}</p>
-          ${this.editable
-            ? html`<ha-button @click=${this._handleAdd}> ${this.translations.addEvent} </ha-button>`
-            : ""}
+          ${
+            this.editable
+              ? html`<ha-button @click=${this._handleAdd}>
+                  ${this.translations.addEvent}
+                </ha-button>`
+              : ""
+          }
         </div>
       `;
     }
@@ -171,20 +175,26 @@ export class HmipDeviceScheduleList extends LitElement {
             (entry) => this._renderEvent(entry),
           )}
         </div>
-        ${shouldCollapse
-          ? html`<div class="collapse-toggle">
-              <ha-button @click=${this._toggleExpanded}>
-                ${this._expanded
-                  ? this.translations.showLess
-                  : `${this.translations.showMore} (${hiddenCount})`}
-              </ha-button>
-            </div>`
-          : ""}
-        ${this.editable
-          ? html`<div class="toolbar">
-              <ha-button @click=${this._handleAdd}> ${this.translations.addEvent} </ha-button>
-            </div>`
-          : ""}
+        ${
+          shouldCollapse
+            ? html`<div class="collapse-toggle">
+                <ha-button @click=${this._toggleExpanded}>
+                  ${
+                    this._expanded
+                      ? this.translations.showLess
+                      : `${this.translations.showMore} (${hiddenCount})`
+                  }
+                </ha-button>
+              </div>`
+            : ""
+        }
+        ${
+          this.editable
+            ? html`<div class="toolbar">
+                <ha-button @click=${this._handleAdd}> ${this.translations.addEvent} </ha-button>
+              </div>`
+            : ""
+        }
       </div>
     `;
   }
@@ -215,11 +225,9 @@ export class HmipDeviceScheduleList extends LitElement {
             on: this.translations.levelOn,
             off: this.translations.levelOff,
           });
-    const domainConfig = this.domain ? DOMAIN_FIELD_CONFIG[this.domain] : undefined;
-    const durationText =
-      entry.duration === null && domainConfig?.hasDuration
-        ? this.translations.permanentOn
-        : formatDurationDisplay(entry.duration);
+    const durationText = isPermanentDuration(entry.duration)
+      ? this.translations.permanentOn
+      : formatDurationDisplay(entry.duration);
     const { label, details } = this._getConditionDisplay(entry);
     const isSwiping = this._swipingGroupNo === entry.groupNo;
     const swipeX = isSwiping ? this._swipeX : 0;
@@ -227,15 +235,17 @@ export class HmipDeviceScheduleList extends LitElement {
 
     return html`
       <div class="event-card-wrapper">
-        ${showDeleteBg
-          ? html`<div class="swipe-delete-bg">
-              <ha-icon .icon=${"mdi:delete"}></ha-icon>
-            </div>`
-          : ""}
+        ${
+          showDeleteBg
+            ? html`<div class="swipe-delete-bg">
+                <ha-icon .icon=${"mdi:delete"}></ha-icon>
+              </div>`
+            : ""
+        }
         <div
-          class="event-card ${entry.isActive ? "active" : "inactive"} ${isSwiping && this._isSwiping
-            ? "swiping"
-            : ""}"
+          class="event-card ${entry.isActive ? "active" : "inactive"} ${
+            isSwiping && this._isSwiping ? "swiping" : ""
+          }"
           style=${isSwiping && this._isSwiping ? `transform: translateX(${swipeX}px)` : ""}
           @touchstart=${(e: TouchEvent) => this._onTouchStart(e, entry.groupNo)}
           @touchmove=${(e: TouchEvent) => this._onTouchMove(e)}
@@ -243,20 +253,22 @@ export class HmipDeviceScheduleList extends LitElement {
         >
           <div class="event-row-top">
             <div class="col-condition">${label}</div>
-            ${this.editable
-              ? html`<div class="col-actions">
-                  <ha-icon-button
-                    .path=${"M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"}
-                    @click=${() => this._handleEdit(entry)}
-                    .label=${this.translations?.editEvent ?? "Edit"}
-                  ></ha-icon-button>
-                  <ha-icon-button
-                    .path=${"M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"}
-                    @click=${() => this._handleDelete(entry)}
-                    .label=${this.translations?.deleteEvent ?? "Delete"}
-                  ></ha-icon-button>
-                </div>`
-              : ""}
+            ${
+              this.editable
+                ? html`<div class="col-actions">
+                    <ha-icon-button
+                      .path=${"M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z"}
+                      @click=${() => this._handleEdit(entry)}
+                      .label=${this.translations?.editEvent ?? "Edit"}
+                    ></ha-icon-button>
+                    <ha-icon-button
+                      .path=${"M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z"}
+                      @click=${() => this._handleDelete(entry)}
+                      .label=${this.translations?.deleteEvent ?? "Delete"}
+                    ></ha-icon-button>
+                  </div>`
+                : ""
+            }
           </div>
           <div class="event-row-details">
             <span class="col-details-text">${details}</span>
@@ -275,15 +287,19 @@ export class HmipDeviceScheduleList extends LitElement {
             <div class="col-details">
               <span class="col-state">
                 ${levelText}
-                ${entry.level_2 !== null
-                  ? html`<span class="level-2"
-                      >, ${this.translations.slat}: ${Math.round(entry.level_2 * 100)}%</span
-                    >`
-                  : ""}
+                ${
+                  entry.level_2 !== null
+                    ? html`<span class="level-2"
+                        >, ${this.translations.slat}: ${Math.round(entry.level_2 * 100)}%</span
+                      >`
+                    : ""
+                }
               </span>
-              ${durationText && durationText !== "-"
-                ? html`<span class="col-duration">${durationText}</span>`
-                : ""}
+              ${
+                durationText && durationText !== "-"
+                  ? html`<span class="col-duration">${durationText}</span>`
+                  : ""
+              }
             </div>
           </div>
         </div>

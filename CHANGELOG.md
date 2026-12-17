@@ -4,6 +4,12 @@ All notable changes to the HomematicIP Local Frontend monorepo.
 
 This project does not cut a version tag per change, so entries are grouped by **date** (newest first) rather than by released version. The initial `1.0.0` baseline is retained at the end. Routine dependency bumps and CI/chore changes are omitted. Contributions from people other than the maintainer are credited with their GitHub handle next to the PR number.
 
+## 2026-12-17
+
+### Device schedules — "Dauerhaft" works again
+
+A switch point set to "Dauerhaft" in the CCU comes back from the integration as `duration: "permanent"` (homematicip_local 2.14.0 with aiohomematic 2026.12.9; the openccu-loom daemon has sent it that way since v0.72.0). The editor did not know that word: such an entry could not be saved ("Invalid duration format"), the "Dauerhaft" checkbox showed it unchecked as `0 s`, and the list printed the raw word. The checkbox itself wrote `duration: null`, which means "leave the device's duration alone", so ticking it never made a switch point permanent. The editor now reads and writes `"permanent"`, the list shows it as "Dauerhaft", and `null` shows as "-". A ramp time the device holds as `"permanent"` (the CCU offers no such option for ramp times, but a device can carry it) is kept as it is and labelled "Dauerhaft" until a time is entered.
+
 ## 2026-12-16
 
 ### Config panel — Backend features on the Integration tab
