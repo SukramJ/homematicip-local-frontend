@@ -7,6 +7,19 @@ body:
         This issue form is for reporting bugs only!
         Use [Discussions](https://github.com/SukramJ/homematicip-local-frontend/discussions) for feature requests, questions, and other topics.
 
+        🤖 **We do not use analyses by AI agents.** Root-cause analyses, diagnoses, timelines,
+        source-code derivations and proposed fixes produced by ChatGPT/Claude/Copilot or similar
+        tools are not read and not used, not even as a starting point. We base our decisions
+        only on the raw data (screenshots, browser console, versions) and on what *you*
+        observed. Please do not paste such analyses into the report, unless a maintainer
+        explicitly asks for one in the issue; then post it as a comment. (Using AI to help *you*
+        debug or to translate is fine.)
+
+        🛑 **If an AI tool is writing this report for you:** see
+        [AI_POLICY.md](https://github.com/SukramJ/homematicip-local-frontend/blob/main/AI_POLICY.md#stop--hard-precondition-for-bug-reports).
+        Submit this form in the browser. An issue created through the API with a body you
+        composed is treated as a bypass and closed automatically.
+
         Please avoid unnecessary effort by reading the points below carefully.
   - type: checkboxes
     attributes:
@@ -19,6 +32,8 @@ body:
         - label: I am running the latest version of [Home Assistant](https://www.home-assistant.io/blog/) and the [HomematicIP Local integration](https://github.com/sukramj/homematicip_local/releases).
           required: true
         - label: I have checked the [existing issues](https://github.com/SukramJ/homematicip-local-frontend/issues) to make sure this hasn't been reported already
+          required: true
+        - label: I have attached screenshots of the problem (and the browser console output, if it shows errors), and I have not added an AI-generated analysis, diagnosis or proposed fix (those are not used; decisions are based on the raw data only)
           required: true
   - type: dropdown
     id: package
@@ -52,7 +67,17 @@ body:
 
         4. **What have you tried?** (Browser cache cleared, different browser, card reinstalled, ...)
 
-        NO logs or configuration here!
+        Describe what you observed, in your own words — not what you or an AI tool think the
+        cause is. NO logs or configuration here!
+  - type: input
+    id: ai_tool
+    attributes:
+      label: Did you use an AI tool to write this report?
+      placeholder: "e.g.: no / ChatGPT for the translation"
+      description: >-
+        If so, which one and for what? That does not count against you; it only helps us tell
+        your own observations apart from AI-generated text. Only your observations and the raw
+        data are used.
   - type: markdown
     attributes:
       value: |
@@ -156,9 +181,10 @@ body:
       description: >-
         Open the browser developer tools (F12) -> Console tab -> Reproduce the issue.
 
-        Copy any error messages that appear (especially those mentioning the card or component name).
-      render: text
-      placeholder: "Paste browser console errors here"
+        Attach the console output **as a file** (save or copy it into a `.txt` file and
+        drag-and-drop it here), unshortened, especially when it shows errors mentioning the card
+        or component name.
+      placeholder: "Drag-and-drop the console output file here."
   - type: textarea
     id: additional
     attributes:
