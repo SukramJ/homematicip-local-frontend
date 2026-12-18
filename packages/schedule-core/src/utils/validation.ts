@@ -336,7 +336,8 @@ export function validateEntry(
     } else if (!isValidDuration(entry.duration)) {
       errors.push({
         field: "duration",
-        message: "Duration factor must be between 0 and 30 per unit (use the next-larger unit)",
+        message:
+          "Duration factor must be between 0 and 31 per unit, 0 and 30 for h (use the next-larger unit)",
       });
     }
   }
@@ -347,7 +348,8 @@ export function validateEntry(
     } else if (!isValidDuration(entry.ramp_time)) {
       errors.push({
         field: "ramp_time",
-        message: "Ramp time factor must be between 0 and 30 per unit (use the next-larger unit)",
+        message:
+          "Ramp time factor must be between 0 and 31 per unit, 0 and 30 for h (use the next-larger unit)",
       });
     }
   }

@@ -4,6 +4,12 @@ All notable changes to the HomematicIP Local Frontend monorepo.
 
 This project does not cut a version tag per change, so entries are grouped by **date** (newest first) rather than by released version. The initial `1.0.0` baseline is retained at the end. Routine dependency bumps and CI/chore changes are omitted. Contributions from people other than the maintainer are credited with their GitHub handle next to the PR number.
 
+## 2026-12-18
+
+### Device schedules — factor 31 below hours is accepted
+
+The CCU declares the duration and ramp-time factor as 0..31, and its weekly-program editor accepts 31 at every time base; only 31 hours is "Dauerhaft". The schedule editor here capped every unit at 30, so `31s`, `31min` or `3100ms` — values the CCU's own editor writes — failed validation. Seconds, minutes and milliseconds now go to 31 (3100 ms); hours stay at 30. This needs an integration with aiohomematic 2026.12.10 or the openccu-loom daemon release after 0.120.0, which read and write such a value; older ones reject it on save.
+
 ## 2026-12-17
 
 ### Device schedules — "Dauerhaft" works again
