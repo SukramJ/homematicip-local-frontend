@@ -29,6 +29,8 @@ import type {
 import { LOCK_ACTIONS } from "@hmip/schedule-core";
 import type { DeviceEditorTranslations, SaveDeviceEventDetail } from "./types";
 import { deviceEditorStyles } from "./styles/device-editor-styles";
+import "./time-input";
+import type { HmipTimeInput } from "./time-input";
 
 @safeCustomElement("hmip-device-schedule-editor")
 export class HmipDeviceScheduleEditor extends LitElement {
@@ -70,7 +72,7 @@ export class HmipDeviceScheduleEditor extends LitElement {
     if (changedProps.has("open") && this.open && !changedProps.get("open")) {
       this.updateComplete.then(() => {
         const firstInput = this.shadowRoot?.querySelector<HTMLElement>(
-          "input[type='time'], ha-select, input",
+          "hmip-time-input, ha-select, input",
         );
         firstInput?.focus();
       });
@@ -158,14 +160,14 @@ export class HmipDeviceScheduleEditor extends LitElement {
     return html`
       <div class="form-group">
         <label>${this.translations.time}</label>
-        <input
-          type="time"
+        <hmip-time-input
+          .label=${this.translations.time}
           .value=${this._editingEntry.time}
           @change=${(e: Event) => {
-            const target = e.target as HTMLInputElement;
+            const target = e.target as HmipTimeInput;
             this._updateEditingEntry({ time: target.value });
           }}
-        />
+        ></hmip-time-input>
       </div>
     `;
   }

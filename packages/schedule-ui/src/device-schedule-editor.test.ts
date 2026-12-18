@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { click, deepQuery, eventSpy, mount, setChecked, textOf, update } from "@hmip/test-utils";
 import type { SimpleScheduleEntry } from "@hmip/schedule-core";
@@ -81,5 +81,52 @@ describe("hmip-device-schedule-editor permanent duration", () => {
   it("does not show null as permanent", async () => {
     const editor = await mountEditor(entry({ duration: null }));
     expect(permanentCheckbox(editor).checked).toBe(false);
+  });
+});
+
+// Regression: issue #142 — the time field was a native `type="time"`, which in
+// desktop Firefox on a touchscreen raised neither a picker nor the keyboard.
+describe("hmip-device-schedule-editor time field", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const timeField = (editor: HmipDeviceScheduleEditor) =>
+    deepQuery(editor, "hmip-time-input")!.shadowRoot!.querySelector("input")!;
+
+  it("takes a typed time in desktop Firefox and saves it as HH:MM", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0",
+    );
+    const editor = await mountEditor(entry({ time: "12:00" }));
+    const field = timeField(editor);
+
+    expect(field.type).toBe("text");
+    expect(field.inputMode).toBe("numeric");
+    expect(field.getAttribute("aria-label")).toBe("time");
+
+    field.value = "0645";
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    await update(editor, {});
+
+    const saves = await save(editor);
+    expect(saves[0].detail.entry.time).toBe("06:45");
+  });
+
+  it("keeps the native time control elsewhere", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+    );
+    const editor = await mountEditor(entry({ time: "12:00" }));
+    const field = timeField(editor);
+
+    expect(field.type).toBe("time");
+
+    field.value = "06:45";
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    await update(editor, {});
+
+    const saves = await save(editor);
+    expect(saves[0].detail.entry.time).toBe("06:45");
   });
 });

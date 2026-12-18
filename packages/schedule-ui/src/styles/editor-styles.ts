@@ -280,7 +280,7 @@ export const editorStyles = css`
     opacity: 0.5;
   }
 
-  .time-input,
+  .time-input::part(input),
   .temp-input {
     padding: 6px 8px;
     border: 1px solid var(--divider-color);
@@ -377,7 +377,7 @@ export const editorStyles = css`
       padding: 10px 6px;
     }
 
-    .time-input,
+    .time-input::part(input),
     .temp-input {
       padding: 10px 8px;
       font-size: 16px;

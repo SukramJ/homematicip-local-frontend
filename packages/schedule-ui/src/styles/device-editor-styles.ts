@@ -32,7 +32,7 @@ export const deviceEditorStyles = css`
     color: var(--primary-text-color);
   }
 
-  .form-group input[type="time"],
+  .form-group hmip-time-input::part(input),
   .form-group input[type="text"],
   .form-group input[type="number"] {
     padding: 8px;
@@ -166,7 +166,7 @@ export const deviceEditorStyles = css`
       width: 100%;
     }
 
-    .form-group input[type="time"],
+    .form-group hmip-time-input::part(input),
     .form-group input[type="text"],
     .form-group input[type="number"] {
       font-size: 16px;
