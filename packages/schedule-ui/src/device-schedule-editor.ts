@@ -95,6 +95,14 @@ export class HmipDeviceScheduleEditor extends LitElement {
       return;
     }
 
+    // A time field still holding text that is not a time keeps its last valid
+    // value; saving it would silently store the old time.
+    const timeInputs = this.shadowRoot?.querySelectorAll<HmipTimeInput>("hmip-time-input") ?? [];
+    if ([...timeInputs].some((input) => input.invalid)) {
+      this._validationErrors = [this.translations.invalidTime];
+      return;
+    }
+
     const errors = validateEntry(this._editingEntry, this.domain);
     if (errors.length > 0) {
       this._validationErrors = errors.map((e) => `${e.field}: ${e.message}`);

@@ -136,6 +136,8 @@ export interface DeviceEditorTranslations {
   astroSunset: string;
   astroOffset: string;
   confirmDelete: string;
+  /** Shown on save when a time field holds text that is not a time. */
+  invalidTime: string;
   conditionLabels: Record<ConditionType, string>;
   lockMode: string;
   lockModeDoorLock: string;

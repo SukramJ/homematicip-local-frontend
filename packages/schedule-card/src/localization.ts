@@ -93,6 +93,7 @@ export interface Translations {
     showMore: string;
     showLess: string;
     confirmDelete: string;
+    invalidTime: string;
     lockMode: string;
     lockModeDoorLock: string;
     lockModeUserPermission: string;
@@ -225,6 +226,7 @@ const en: Translations = {
     showMore: "Show more",
     showLess: "Show less",
     confirmDelete: "Are you sure you want to delete this event?",
+    invalidTime: "Invalid time. Enter it as HH:MM, e.g. 07:30.",
     lockMode: "Entry Type",
     lockModeDoorLock: "Door Lock Drive",
     lockModeUserPermission: "User Permission",
@@ -356,6 +358,7 @@ const de: Translations = {
     showMore: "Mehr anzeigen",
     showLess: "Weniger anzeigen",
     confirmDelete: "Möchten Sie dieses Ereignis wirklich löschen?",
+    invalidTime: "Ungültige Uhrzeit. Bitte als HH:MM eingeben, z. B. 07:30.",
     lockMode: "Zeitpunkt-Typ",
     lockModeDoorLock: "Türschlossantrieb",
     lockModeUserPermission: "Benutzerberechtigung",

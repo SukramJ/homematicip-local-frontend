@@ -371,6 +371,33 @@ describe("hmip-schedule-editor", () => {
       expect(blocks.at(-1)).toMatchObject({ startTime: "20:00", endTime: "24:00" });
     });
 
+    it("blocks Apply while a field holds text that is not a time", async () => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue(FIREFOX);
+      const editor = await mountEditor();
+      const saves = eventSpy<SaveScheduleDetail>(editor, "save-schedule");
+      await editFirstPeriod(editor);
+
+      await commit(editor, timeField(editor, 0), "25:00");
+      await click(slotButton(editor, "Apply"), editor);
+
+      expect(query(editor, ".time-block-editor.editing")).not.toBeNull();
+      expect(timeField(editor, 0).value).toBe("25:00");
+      expect(timeField(editor, 0).getAttribute("aria-invalid")).toBe("true");
+      const alert = query(editor, 'ha-alert[alert-type="error"]');
+      expect(alert?.textContent).toContain("invalidStartTime");
+
+      await commit(editor, timeField(editor, 0), "0500");
+      await click(slotButton(editor, "Apply"), editor);
+
+      expect(query(editor, ".time-block-editor.editing")).toBeNull();
+      expect(query(editor, 'ha-alert[alert-type="error"]')).toBeNull();
+      await click(footerButton(editor, "Save"), editor);
+      expect(saves[0].detail.days[0].blocks[0]).toMatchObject({
+        startTime: "05:00",
+        endTime: "09:00",
+      });
+    });
+
     it("keeps the native controls elsewhere and still maps 23:59 to 24:00", async () => {
       vi.spyOn(navigator, "userAgent", "get").mockReturnValue(CHROME);
       const editor = await mountEditor();

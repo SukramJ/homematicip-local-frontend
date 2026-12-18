@@ -914,6 +914,7 @@ export class HmDeviceSchedule extends LitElement {
       astroSunset: this._l("device_schedule.astro_sunset"),
       astroOffset: this._l("device_schedule.astro_offset"),
       confirmDelete: this._l("device_schedule.confirm_delete"),
+      invalidTime: this._l("device_schedule.invalid_time"),
       conditionLabels: {
         fixed_time: this._l("device_schedule.condition_fixed_time"),
         astro: this._l("device_schedule.condition_astro"),

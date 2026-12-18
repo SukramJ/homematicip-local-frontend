@@ -598,6 +598,7 @@ export class HomematicScheduleCard extends LitElement {
       astroSunset: t.ui.astroSunset,
       astroOffset: t.ui.astroOffset,
       confirmDelete: t.ui.confirmDelete,
+      invalidTime: t.ui.invalidTime,
       conditionLabels: t.conditions,
       lockMode: t.ui.lockMode,
       lockModeDoorLock: t.ui.lockModeDoorLock,
@@ -655,21 +656,25 @@ export class HomematicScheduleCard extends LitElement {
     return html`
       <div class="header-controls">
         ${hasMultipleEntities ? this._renderEntitySelector() : ""}
-        ${showImportExport
-          ? html`<ha-icon-button
-                .path=${"M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"}
-                @click=${this._exportSchedule}
-                .label=${this._translations.ui.exportTooltip}
-                .disabled=${!this._scheduleData}
-              ></ha-icon-button>
-              ${this._isEditable
-                ? html`<ha-icon-button
-                    .path=${"M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z"}
-                    @click=${this._importSchedule}
-                    .label=${this._translations.ui.importTooltip}
-                  ></ha-icon-button>`
-                : ""}`
-          : ""}
+        ${
+          showImportExport
+            ? html`<ha-icon-button
+                  .path=${"M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"}
+                  @click=${this._exportSchedule}
+                  .label=${this._translations.ui.exportTooltip}
+                  .disabled=${!this._scheduleData}
+                ></ha-icon-button>
+                ${
+                  this._isEditable
+                    ? html`<ha-icon-button
+                        .path=${"M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z"}
+                        @click=${this._importSchedule}
+                        .label=${this._translations.ui.importTooltip}
+                      ></ha-icon-button>`
+                    : ""
+                }`
+            : ""
+        }
       </div>
     `;
   }
@@ -732,65 +737,80 @@ export class HomematicScheduleCard extends LitElement {
         </div>
         ${this._renderHeaderControls()}
         <div class="card-content">
-          ${this._alertMessage
-            ? html`<ha-alert
-                .alertType=${this._alertType}
-                dismissable
-                @alert-dismissed-clicked=${this._dismissAlert}
-                >${this._alertMessage}</ha-alert
-              >`
-            : ""}
-          ${this._scheduleEnabled !== undefined
-            ? html`<div class="schedule-enabled-bar">
-                <span class="schedule-enabled-title">${this._translations.ui.weeklyProgram}:</span>
-                <div class="channel-chips">
-                  ${Object.entries(this._scheduleEnabled).map(([channelKey, enabled]) => {
-                    const isSingleChannel = Object.keys(this._scheduleEnabled!).length === 1;
-                    const chipLabel = isSingleChannel
-                      ? enabled
-                        ? this._translations.ui.scheduleEnabled
-                        : this._translations.ui.scheduleDisabled
-                      : (this._availableTargetChannels?.[channelKey]?.name ?? channelKey);
-                    return html` <button
-                      class="channel-chip ${enabled ? "active" : "inactive"}"
-                      .disabled=${!this._isEditable || this._isLoading}
-                      @click=${() => this._handleScheduleEnabledToggle(channelKey)}
-                      title="${this._availableTargetChannels?.[channelKey]?.name ??
-                      channelKey}: ${enabled
-                        ? this._translations.ui.weeklyProgramEnabled
-                        : this._translations.ui.weeklyProgramDisabled}"
-                    >
-                      ${chipLabel}
-                    </button>`;
-                  })}
-                </div>
-              </div>`
-            : ""}
-          ${this._scheduleData
-            ? html`
-                <hmip-device-schedule-list
-                  .scheduleData=${this._scheduleData}
-                  .domain=${this._domain}
-                  .editable=${this._isEditable}
-                  .collapseAfter=${this._config?.collapse_after ?? 5}
-                  .translations=${this._buildListTranslations()}
-                  @add-event=${this._onAddEvent}
-                  @edit-event=${this._onEditEvent}
-                  @delete-event=${this._onDeleteEvent}
-                ></hmip-device-schedule-list>
-              `
-            : html`<div class="loading">${this._translations.ui.loading}</div>`}
-          ${this._isEditable
-            ? html`<div class="hint">${this._translations.ui.clickToEdit}</div>`
-            : ""}
+          ${
+            this._alertMessage
+              ? html`<ha-alert
+                  .alertType=${this._alertType}
+                  dismissable
+                  @alert-dismissed-clicked=${this._dismissAlert}
+                  >${this._alertMessage}</ha-alert
+                >`
+              : ""
+          }
+          ${
+            this._scheduleEnabled !== undefined
+              ? html`<div class="schedule-enabled-bar">
+                  <span class="schedule-enabled-title"
+                    >${this._translations.ui.weeklyProgram}:</span
+                  >
+                  <div class="channel-chips">
+                    ${Object.entries(this._scheduleEnabled).map(([channelKey, enabled]) => {
+                      const isSingleChannel = Object.keys(this._scheduleEnabled!).length === 1;
+                      const chipLabel = isSingleChannel
+                        ? enabled
+                          ? this._translations.ui.scheduleEnabled
+                          : this._translations.ui.scheduleDisabled
+                        : (this._availableTargetChannels?.[channelKey]?.name ?? channelKey);
+                      return html` <button
+                        class="channel-chip ${enabled ? "active" : "inactive"}"
+                        .disabled=${!this._isEditable || this._isLoading}
+                        @click=${() => this._handleScheduleEnabledToggle(channelKey)}
+                        title="${
+                          this._availableTargetChannels?.[channelKey]?.name ?? channelKey
+                        }: ${
+                          enabled
+                            ? this._translations.ui.weeklyProgramEnabled
+                            : this._translations.ui.weeklyProgramDisabled
+                        }"
+                      >
+                        ${chipLabel}
+                      </button>`;
+                    })}
+                  </div>
+                </div>`
+              : ""
+          }
+          ${
+            this._scheduleData
+              ? html`
+                  <hmip-device-schedule-list
+                    .scheduleData=${this._scheduleData}
+                    .domain=${this._domain}
+                    .editable=${this._isEditable}
+                    .collapseAfter=${this._config?.collapse_after ?? 5}
+                    .translations=${this._buildListTranslations()}
+                    @add-event=${this._onAddEvent}
+                    @edit-event=${this._onEditEvent}
+                    @delete-event=${this._onDeleteEvent}
+                  ></hmip-device-schedule-list>
+                `
+              : html`<div class="loading">${this._translations.ui.loading}</div>`
+          }
+          ${
+            this._isEditable
+              ? html`<div class="hint">${this._translations.ui.clickToEdit}</div>`
+              : ""
+          }
         </div>
-        ${this._isLoading
-          ? html`
-              <div class="loading-overlay">
-                <ha-circular-progress indeterminate></ha-circular-progress>
-              </div>
-            `
-          : ""}
+        ${
+          this._isLoading
+            ? html`
+                <div class="loading-overlay">
+                  <ha-circular-progress indeterminate></ha-circular-progress>
+                </div>
+              `
+            : ""
+        }
       </ha-card>
       <hmip-device-schedule-editor
         .open=${this._showEditor}
