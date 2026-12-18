@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { click, eventSpy, mount, query, queryAll, setValue, settle } from "@hmip/test-utils";
 import {
@@ -317,6 +317,78 @@ describe("hmip-schedule-editor", () => {
 
     expect(shownTemperatures(editor)).toContain("21.5");
     expect(tabs(editor).filter((tab) => tab.classList.contains("dirty"))).toHaveLength(0);
+  });
+
+  // Regression: issue #142 — start and end were native `type="time"` fields,
+  // which in desktop Firefox on a touchscreen raised neither a picker nor the
+  // keyboard.
+  describe("time fields", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0";
+    const CHROME =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+
+    /** Inner `<input>` of the start (0) or end (1) field of the row being edited. */
+    const timeField = (editor: HmipScheduleEditor, which: 0 | 1) =>
+      queryAll(editor, ".time-block-editor.editing hmip-time-input")[
+        which
+      ].shadowRoot!.querySelector("input")!;
+
+    const commit = async (editor: HmipScheduleEditor, field: HTMLInputElement, value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+      await settle(editor);
+    };
+
+    const editFirstPeriod = async (editor: HmipScheduleEditor) => {
+      await click(queryAll(editableRows(editor)[0], ".slot-actions ha-button")[0], editor);
+    };
+
+    it("takes typed times in desktop Firefox, 24:00 included", async () => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue(FIREFOX);
+      const editor = await mountEditor();
+      const saves = eventSpy<SaveScheduleDetail>(editor, "save-schedule");
+      await editFirstPeriod(editor);
+
+      const start = timeField(editor, 0);
+      const end = timeField(editor, 1);
+      expect([start.type, end.type]).toEqual(["text", "text"]);
+      expect([start.inputMode, end.inputMode]).toEqual(["numeric", "numeric"]);
+      expect([start.getAttribute("aria-label"), end.getAttribute("aria-label")]).toEqual([
+        "From",
+        "To",
+      ]);
+
+      await commit(editor, start, "2000");
+      await commit(editor, end, "2400");
+      await click(slotButton(editor, "Apply"), editor);
+      await click(footerButton(editor, "Save"), editor);
+
+      const blocks = saves[0].detail.days[0].blocks;
+      expect(blocks.at(-1)).toMatchObject({ startTime: "20:00", endTime: "24:00" });
+    });
+
+    it("keeps the native controls elsewhere and still maps 23:59 to 24:00", async () => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue(CHROME);
+      const editor = await mountEditor();
+      const saves = eventSpy<SaveScheduleDetail>(editor, "save-schedule");
+      await editFirstPeriod(editor);
+
+      const start = timeField(editor, 0);
+      const end = timeField(editor, 1);
+      expect([start.type, end.type]).toEqual(["time", "time"]);
+
+      await commit(editor, start, "20:00");
+      await commit(editor, end, "23:59");
+      await click(slotButton(editor, "Apply"), editor);
+      await click(footerButton(editor, "Save"), editor);
+
+      const blocks = saves[0].detail.days[0].blocks;
+      expect(blocks.at(-1)).toMatchObject({ startTime: "20:00", endTime: "24:00" });
+    });
   });
 
   // Regression: issue #124 — the phone media queries gave the rows six grid

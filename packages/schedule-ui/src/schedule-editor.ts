@@ -28,6 +28,8 @@ import type {
   ValidationFailedDetail,
 } from "./types";
 import { editorStyles } from "./styles/editor-styles";
+import "./time-input";
+import type { HmipTimeInput } from "./time-input";
 
 /** A weekday's work in progress, kept while another tab is shown. */
 interface WeekdayDraft {
@@ -771,40 +773,35 @@ export class HmipScheduleEditor extends LitElement {
             if (isEditing && this._editingSlotData) {
               return html`
                 <div class="time-block-editor editing">
-                  <input
-                    type="time"
+                  <hmip-time-input
                     class="time-input"
+                    .label=${this.translations?.from ?? ""}
                     .value=${this._editingSlotData.startTime}
                     @change=${(e: Event) => {
                       if (this._editingSlotData) {
                         this._editingSlotData = {
                           ...this._editingSlotData,
-                          startTime: (e.target as HTMLInputElement).value,
+                          startTime: (e.target as HmipTimeInput).value,
                         };
                         this.requestUpdate();
                       }
                     }}
-                  />
-                  <input
-                    type="time"
+                  ></hmip-time-input>
+                  <hmip-time-input
                     class="time-input"
-                    .value=${
-                      this._editingSlotData.endTime === "24:00"
-                        ? "23:59"
-                        : this._editingSlotData.endTime
-                    }
+                    end-of-day
+                    .label=${this.translations?.to ?? ""}
+                    .value=${this._editingSlotData.endTime}
                     @change=${(e: Event) => {
                       if (this._editingSlotData) {
-                        let value = (e.target as HTMLInputElement).value;
-                        if (value === "23:59") value = "24:00";
                         this._editingSlotData = {
                           ...this._editingSlotData,
-                          endTime: value,
+                          endTime: (e.target as HmipTimeInput).value,
                         };
                         this.requestUpdate();
                       }
                     }}
-                  />
+                  ></hmip-time-input>
                   <div class="temp-input-group">
                     <input
                       type="number"

@@ -6,6 +6,10 @@ This project does not cut a version tag per change, so entries are grouped by **
 
 ## 2026-12-18
 
+### Schedule editors — time fields work on a touchscreen in Firefox
+
+In desktop Firefox the time fields of both schedule editors (start and end of a climate period, the fixed time of a device event) were native `<input type="time">` controls. Firefox draws them as hour and minute segments; up to Firefox 153 (also the current ESR) it has no picker for them, and on a touchscreen kiosk a tap raised neither a picker nor the on-screen keyboard (#142). Both editors now use one shared field, `<hmip-time-input>`: in desktop Firefox it is a text field with a numeric on-screen keyboard that takes `7:30`, `7.30`, `730` or `0730` and shows `07:30`; an entry that is no time is discarded and the field is marked invalid. The end of a climate period also takes `24:00`. Chrome, Safari, Firefox for Android and the Home Assistant apps keep the native time control. Values and events of the editors are unchanged.
+
 ### Device schedules — factor 31 below hours is accepted
 
 The CCU declares the duration and ramp-time factor as 0..31, and its weekly-program editor accepts 31 at every time base; only 31 hours is "Dauerhaft". The schedule editor here capped every unit at 30, so `31s`, `31min` or `3100ms` — values the CCU's own editor writes — failed validation. Seconds, minutes and milliseconds now go to 31 (3100 ms); hours stay at 30. This needs an integration with aiohomematic 2026.12.10 or the openccu-loom daemon release after 0.120.0, which read and write such a value; older ones reject it on save.
