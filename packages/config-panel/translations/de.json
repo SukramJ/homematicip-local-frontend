@@ -251,6 +251,7 @@
     "edit_event": "Ereignis bearbeiten",
     "delete_event": "Ereignis löschen",
     "confirm_delete": "Möchten Sie dieses Ereignis wirklich löschen?",
+    "invalid_time": "Ungültige Uhrzeit. Bitte als HH:MM eingeben, z. B. 07:30.",
     "weekdays_label": "Wochentage",
     "level_on": "Ein",
     "level_off": "Aus",

@@ -55,6 +55,11 @@ export class HmipScheduleEditor extends LitElement {
   @state() private _editingBlocks?: TimeBlock[];
   @state() private _editingBaseTemperature?: number;
   @state() private _validationWarnings: ValidationMessage[] = [];
+  /**
+   * Time fields of the slot being edited that hold text which is not a time.
+   * Shown only while that slot is being edited.
+   */
+  @state() private _slotTimeErrors: ValidationMessage[] = [];
   @state() private _editingSlotIndex?: number;
   @state() private _editingSlotData?: {
     startTime: string;
@@ -354,6 +359,7 @@ export class HmipScheduleEditor extends LitElement {
       return;
     const block = this._editingBlocks[editingIndex];
     this._editingSlotIndex = editingIndex;
+    this._slotTimeErrors = [];
     this._editingSlotData = {
       startTime: block.startTime,
       endTime: block.endTime,
@@ -390,6 +396,21 @@ export class HmipScheduleEditor extends LitElement {
     }
 
     const index = this._editingSlotIndex;
+
+    // A time field still holding text that is not a time keeps its last valid
+    // value; saving it would silently store the old time.
+    const invalidInputs = [
+      ...(this.shadowRoot?.querySelectorAll<HmipTimeInput>("hmip-time-input") ?? []),
+    ].filter((input) => input.invalid);
+    if (invalidInputs.length > 0) {
+      this._slotTimeErrors = invalidInputs.map((input): ValidationMessage => ({
+        key: input.endOfDay ? "invalidEndTime" : "invalidStartTime",
+        params: { block: `${index + 1}` },
+      }));
+      return;
+    }
+    this._slotTimeErrors = [];
+
     const { startTime, endTime, temperature } = this._editingSlotData;
 
     const updatedBlock: TimeBlock = {
@@ -700,6 +721,22 @@ export class HmipScheduleEditor extends LitElement {
         </div>
 
         <div aria-live="polite">
+          ${
+            this._editingSlotIndex !== undefined && this._slotTimeErrors.length > 0
+              ? html`
+                  <ha-alert alert-type="error">
+                    <ul class="warnings-list">
+                      ${this._slotTimeErrors.map(
+                        (error) =>
+                          html`<li class="warning-item">
+                            ${this._translateValidationMessage(error)}
+                          </li>`,
+                      )}
+                    </ul>
+                  </ha-alert>
+                `
+              : ""
+          }
           ${
             this._validationWarnings.length > 0
               ? html`

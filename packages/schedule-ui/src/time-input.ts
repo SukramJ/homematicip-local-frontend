@@ -6,7 +6,7 @@ import { safeCustomElement } from "./safe-element";
  * How `<hmip-time-input>` lets the user enter a time.
  *
  * - `native` — `<input type="time">`, the browser's own control and picker.
- * - `text` — a text field with `inputmode="numeric"` that raises the on-screen
+ * - `text` — a text field with `inputmode="numeric"` that requests the on-screen
  *   keyboard; the entry is parsed and normalised to `HH:MM`.
  * - `auto` — `text` where the native control is known not to work on touch,
  *   `native` everywhere else (see `detectTimeEntryMode`).
@@ -110,6 +110,14 @@ export class HmipTimeInput extends LitElement {
     }
   `;
 
+  /**
+   * The field holds typed text that is not a time. `value` still carries the
+   * last valid time, so an editor must not save while this is set.
+   */
+  get invalid(): boolean {
+    return this._invalid;
+  }
+
   /** The mode in effect: `auto` resolved for this browser. */
   get resolvedMode(): "native" | "text" {
     return this.mode === "auto" ? detectTimeEntryMode() : this.mode;
@@ -182,24 +190,26 @@ export class HmipTimeInput extends LitElement {
   }
 
   /**
-   * Commit the text field. A time is normalised to `HH:MM`; anything else is
-   * discarded and the field returns to the current value, marked invalid, so
-   * it never shows a time the editor does not hold.
+   * Commit the text field. A time is normalised to `HH:MM`. Anything else
+   * stays in the field as typed and marks it invalid, so the user can correct
+   * it; `value` is left unchanged and no `change` is fired. An emptied field
+   * returns to the current value.
    */
   private _commitText(input: HTMLInputElement): void {
     const text = input.value;
     if (text.trim() === "") {
       this._draft = undefined;
+      this._invalid = false;
       input.value = this.value;
       return;
     }
     const parsed = parseTimeEntry(text, this.endOfDay);
-    this._draft = undefined;
     if (parsed === null) {
+      this._draft = text;
       this._invalid = true;
-      input.value = this.value;
       return;
     }
+    this._draft = undefined;
     this._invalid = false;
     input.value = parsed;
     this._commit(parsed);

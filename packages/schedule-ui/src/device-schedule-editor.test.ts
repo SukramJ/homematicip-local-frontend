@@ -113,6 +113,32 @@ describe("hmip-device-schedule-editor time field", () => {
     expect(saves[0].detail.entry.time).toBe("06:45");
   });
 
+  it("does not save while the field holds text that is not a time", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0",
+    );
+    const editor = await mountEditor(entry({ time: "12:00" }));
+    const field = timeField(editor);
+
+    field.value = "25:00";
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    await update(editor, {});
+
+    const saves = await save(editor);
+    expect(saves).toHaveLength(0);
+    expect(deepQuery(editor, "ha-dialog")).not.toBeNull();
+    expect(timeField(editor).value).toBe("25:00");
+    expect(textOf(deepQuery(editor, 'ha-alert[alert-type="error"]')!)).toContain("invalidTime");
+
+    timeField(editor).value = "0645";
+    timeField(editor).dispatchEvent(new Event("change", { bubbles: true }));
+    await update(editor, {});
+
+    const retried = await save(editor);
+    expect(retried).toHaveLength(1);
+    expect(retried[0].detail.entry.time).toBe("06:45");
+  });
+
   it("keeps the native time control elsewhere", async () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",

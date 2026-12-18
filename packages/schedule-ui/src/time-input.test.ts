@@ -122,7 +122,7 @@ describe("hmip-time-input", () => {
   describe("text mode", () => {
     // Regression: issue #142 — in desktop Firefox on a touchscreen the native
     // time control opened neither a picker nor the on-screen keyboard.
-    it("is the default in desktop Firefox and raises a numeric keyboard", async () => {
+    it("is the default in desktop Firefox and requests a numeric keyboard", async () => {
       vi.spyOn(navigator, "userAgent", "get").mockReturnValue(FIREFOX_LINUX);
       const element = await mount<HmipTimeInput>("hmip-time-input", {
         value: "06:15",
@@ -150,7 +150,7 @@ describe("hmip-time-input", () => {
       expect(inner(element).value).toBe("07:30");
     });
 
-    it("discards an entry that is not a time and marks the field invalid", async () => {
+    it("keeps an entry that is not a time in the field and marks it invalid", async () => {
       const element = await mount<HmipTimeInput>("hmip-time-input", {
         mode: "text",
         value: "06:15",
@@ -161,12 +161,28 @@ describe("hmip-time-input", () => {
 
       expect(changes).toHaveLength(0);
       expect(element.value).toBe("06:15");
-      expect(inner(element).value).toBe("06:15");
+      expect(element.invalid).toBe(true);
+      expect(inner(element).value).toBe("25:00");
       expect(inner(element).getAttribute("aria-invalid")).toBe("true");
 
       await typeAndCommit(element, "08:00");
+      expect(element.invalid).toBe(false);
       expect(inner(element).getAttribute("aria-invalid")).toBe("false");
       expect(element.value).toBe("08:00");
+    });
+
+    it("clears the invalid mark when the field is emptied", async () => {
+      const element = await mount<HmipTimeInput>("hmip-time-input", {
+        mode: "text",
+        value: "06:15",
+      });
+
+      await typeAndCommit(element, "ab");
+      expect(element.invalid).toBe(true);
+
+      await typeAndCommit(element, "");
+      expect(element.invalid).toBe(false);
+      expect(inner(element).value).toBe("06:15");
     });
 
     it("restores the value when the field is emptied", async () => {
