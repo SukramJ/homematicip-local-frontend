@@ -225,11 +225,17 @@ describe("device-helpers", () => {
       expect(isValidDuration("3000ms")).toBe(true);
     });
 
-    it("should reject values exceeding the CCU max factor of 30", () => {
-      expect(isValidDuration("31s")).toBe(false);
+    it("should accept factor 31 below hours, where the CCU allows it", () => {
+      expect(isValidDuration("31s")).toBe(true);
+      expect(isValidDuration("31min")).toBe(true);
+      expect(isValidDuration("3100ms")).toBe(true);
+    });
+
+    it("should reject values exceeding the CCU max factor", () => {
+      expect(isValidDuration("32s")).toBe(false);
       expect(isValidDuration("40min")).toBe(false);
       expect(isValidDuration("31h")).toBe(false);
-      expect(isValidDuration("3100ms")).toBe(false);
+      expect(isValidDuration("3200ms")).toBe(false);
     });
   });
 

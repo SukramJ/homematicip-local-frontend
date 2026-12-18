@@ -104,11 +104,13 @@ export function isPermanentDuration(duration: string | null | undefined): boolea
 }
 
 /**
- * Maximum factor of a timed duration. Factor 31 at base 1 h is the CCU's
- * "Dauerhaft", spelled `PERMANENT_DURATION` here, so a timed value stays at
- * 30 per unit; validation rejects more and asks for the next-larger unit.
+ * Maximum factor of a timed duration: the CCU declares DURATION_FACTOR and
+ * RAMP_TIME_FACTOR as 0..31, and its weekly-program editor accepts 31 at every
+ * time base. Factor 31 at base 1 h is the CCU's "Dauerhaft", spelled
+ * `PERMANENT_DURATION` here, so a timed value in hours stops at 30. Validation
+ * rejects more and asks for the next-larger unit.
  */
-export const DURATION_MAX_FACTOR = 30;
+export const DURATION_MAX_FACTOR = 31;
 
 /**
  * Maximum value accepted per unit, considering that 100ms is one base step.
@@ -117,7 +119,7 @@ const DURATION_MAX_VALUE_PER_UNIT: Record<DurationUnit, number> = {
   ms: DURATION_MAX_FACTOR * 100,
   s: DURATION_MAX_FACTOR,
   min: DURATION_MAX_FACTOR,
-  h: DURATION_MAX_FACTOR,
+  h: DURATION_MAX_FACTOR - 1,
 };
 
 /**
@@ -168,7 +170,7 @@ export function formatDurationDisplay(duration: string | null): string {
  * Validate a duration string.
  *
  * Format: integer or decimal value followed by `ms`, `s`, `min`, or `h`.
- * Range: factor must be 0..30 per unit (CCU limit). For ms, that is 0..3000.
+ * Range: factor 0..31 per unit (CCU limit), 0..30 for h. For ms, that is 0..3100.
  */
 export function isValidDuration(duration: string): boolean {
   const parsed = parseDuration(duration);
