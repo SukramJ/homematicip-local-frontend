@@ -40,13 +40,13 @@ export interface FakeHass extends HomeAssistant {
   lastSent(type: string): WsMessage;
   /** Register or replace a response after construction. */
   respond(type: string, response: WsResponse): void;
-  /** Make a command reject, to exercise error paths. */
-  failWith(type: string, error: Error): void;
+  /** Make a command reject, with an `Error` or with Home Assistant's own error object. */
+  failWith(type: string, error: Error | { code: string; message: string }): void;
 }
 
 /** Marker for responses that should reject rather than resolve. */
 class Rejection {
-  constructor(readonly error: Error) {}
+  constructor(readonly error: Error | { code: string; message: string }) {}
 }
 
 /**
@@ -105,7 +105,7 @@ export function createHass(options: FakeHassOptions = {}): FakeHass {
       responses.set(type, response);
     },
 
-    failWith(type: string, error: Error): void {
+    failWith(type: string, error: Error | { code: string; message: string }): void {
       responses.set(type, new Rejection(error));
     },
   };

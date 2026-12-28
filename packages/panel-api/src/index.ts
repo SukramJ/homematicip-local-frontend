@@ -54,6 +54,9 @@ export type {
 
 export { BACKEND_LOOM } from "./types";
 
+// Errors
+export { asError, errorMessage } from "./error-message";
+
 // Config API
 export {
   LINKABLE_INTERFACES,

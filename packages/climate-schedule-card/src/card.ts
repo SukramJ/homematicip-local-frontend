@@ -33,6 +33,7 @@ import type {
 } from "@hmip/schedule-ui";
 import { getTranslations, formatString, Translations } from "./localization";
 import {
+  errorMessage,
   setClimateActiveProfile,
   setClimateScheduleWeekday,
   reloadDeviceConfig,
@@ -497,7 +498,7 @@ export class HomematicScheduleCard extends LitElement {
       this._currentProfile = newProfile;
     } catch (err) {
       console.error("Failed to load profile data:", err);
-      const message = String(err);
+      const message = errorMessage(err);
       if (message.includes("unauthorized") || message.includes("Unauthorized")) {
         this._showAlert(this._translations.errors.insufficientPermissions);
       } else {
@@ -602,7 +603,7 @@ export class HomematicScheduleCard extends LitElement {
       }
     } catch (err) {
       console.error("Failed to paste schedule:", err);
-      const message = String(err);
+      const message = errorMessage(err);
       if (message.includes("unauthorized") || message.includes("Unauthorized")) {
         this._showAlert(this._translations.errors.insufficientPermissions);
       } else {
@@ -679,7 +680,7 @@ export class HomematicScheduleCard extends LitElement {
       }
     } catch (err) {
       console.error("Failed to save schedule:", err);
-      const message = String(err);
+      const message = errorMessage(err);
       if (message.includes("unauthorized") || message.includes("Unauthorized")) {
         this._showAlert(this._translations.errors.insufficientPermissions);
       } else {
@@ -745,7 +746,7 @@ export class HomematicScheduleCard extends LitElement {
     } catch (err) {
       console.error("Failed to export schedule:", err);
       this._showAlert(
-        formatString(this._translations.errors.failedToExport, { error: String(err) }),
+        formatString(this._translations.errors.failedToExport, { error: errorMessage(err) }),
       );
     }
   }
@@ -839,7 +840,7 @@ export class HomematicScheduleCard extends LitElement {
         } catch (err) {
           console.error("Failed to import schedule:", err);
           this._showAlert(
-            formatString(this._translations.errors.failedToImport, { error: String(err) }),
+            formatString(this._translations.errors.failedToImport, { error: errorMessage(err) }),
           );
         } finally {
           if (this._loadingTimeoutId !== undefined) {
@@ -851,7 +852,7 @@ export class HomematicScheduleCard extends LitElement {
       } catch (err) {
         console.error("Failed to read import file:", err);
         this._showAlert(
-          formatString(this._translations.errors.failedToImport, { error: String(err) }),
+          formatString(this._translations.errors.failedToImport, { error: errorMessage(err) }),
         );
       }
     };

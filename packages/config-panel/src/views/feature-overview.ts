@@ -14,6 +14,7 @@ import type {
   FeatureUnlock,
   LocalizedText,
 } from "../panel-api";
+import { errorMessage } from "@hmip/panel-api";
 
 /** Group of a feature the catalog does not know (a daemon newer than the catalog). */
 const OTHER_GROUP = "other";
@@ -99,7 +100,7 @@ export class HmFeatureOverview extends LitElement {
       this._overview = await getFeatureOverview(this.hass, this.entryId);
     } catch (err) {
       this._overview = null;
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }

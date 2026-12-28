@@ -11,6 +11,7 @@ import "../components/config-form";
 import "../components/form-parameter";
 import "../components/form-time-selector";
 import type { HomeAssistant, FormSchema } from "../types";
+import { errorMessage } from "@hmip/panel-api";
 
 @safeCustomElement("hm-link-config")
 export class HmLinkConfig extends LitElement {
@@ -99,7 +100,7 @@ export class HmLinkConfig extends LitElement {
       this._activeProfileId = profilesResponse?.active_profile_id ?? 0;
       this._selectedProfileId = this._activeProfileId;
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }
@@ -305,7 +306,7 @@ export class HmLinkConfig extends LitElement {
       showToast(this, { message: this._l("link_config.save_success") });
       await this._fetchSchemas();
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
       showToast(this, { message: this._l("link_config.save_failed") });
     } finally {
       this._saving = false;

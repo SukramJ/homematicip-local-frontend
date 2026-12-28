@@ -2,6 +2,7 @@ import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { HomeAssistant, ServiceMessage, AlarmMessage } from "@hmip/panel-api";
 import {
+  errorMessage,
   getServiceMessages,
   getAlarmMessages,
   acknowledgeServiceMessage,
@@ -104,7 +105,7 @@ export class HomematicipMessagesCard extends LitElement {
       await Promise.all(promises);
       this._error = "";
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }

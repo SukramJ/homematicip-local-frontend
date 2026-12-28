@@ -18,7 +18,12 @@ import {
   isValidScheduleEntity,
   scheduleToBackend,
 } from "@hmip/schedule-core";
-import { setDeviceSchedule, setScheduleEnabled, reloadDeviceConfig } from "@hmip/panel-api";
+import {
+  errorMessage,
+  setDeviceSchedule,
+  setScheduleEnabled,
+  reloadDeviceConfig,
+} from "@hmip/panel-api";
 import { getTranslations, formatString, Translations } from "./localization";
 import type {
   DeviceListTranslations,
@@ -346,7 +351,7 @@ export class HomematicScheduleCard extends LitElement {
       await setScheduleEnabled(this.hass, configEntryId, deviceAddress, newEnabled, channelKey);
       this._scheduleEnabled = { ...this._scheduleEnabled, [channelKey]: newEnabled };
     } catch (error) {
-      const message = String(error);
+      const message = errorMessage(error);
       if (message.includes("unauthorized") || message.includes("Unauthorized")) {
         this._showAlert(this._translations.errors.insufficientPermissions);
       } else {
@@ -379,7 +384,7 @@ export class HomematicScheduleCard extends LitElement {
         this._scheduleReloadDeviceConfig(entityId);
       }
     } catch (error) {
-      const message = String(error);
+      const message = errorMessage(error);
       if (message.includes("unauthorized") || message.includes("Unauthorized")) {
         this._showAlert(this._translations.errors.insufficientPermissions);
       } else {
@@ -439,7 +444,7 @@ export class HomematicScheduleCard extends LitElement {
     } catch (error) {
       this._showAlert(
         formatString(this._translations.errors.failedToExport, {
-          error: String(error),
+          error: errorMessage(error),
         }),
       );
     }
@@ -476,7 +481,7 @@ export class HomematicScheduleCard extends LitElement {
         } else {
           this._showAlert(
             formatString(this._translations.errors.failedToImport, {
-              error: String(error),
+              error: errorMessage(error),
             }),
           );
         }

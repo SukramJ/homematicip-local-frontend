@@ -86,6 +86,24 @@ describe("loom editor relay", () => {
     ).rejects.toThrow("route_refused");
   });
 
+  it("rejects with an Error when Home Assistant answers with its error object", async () => {
+    const hass = createHass();
+    hass.failWith(REQUEST, {
+      code: "central_unresolved",
+      message: "no central of the daemon reports CCU serial 'X'",
+    });
+
+    const failure = await loomEditorRequest(hass, "entry-1", {
+      method: "GET",
+      path: "/devices/A",
+      query: {},
+      headers: {},
+    }).catch((err: unknown) => err);
+
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe("no central of the daemon reports CCU serial 'X'");
+  });
+
   it("reads the current hass on every call of the transport", async () => {
     const first = createHass({ ws: { [REQUEST]: { status: 200 } } });
     const second = createHass({ ws: { [REQUEST]: { status: 200 } } });
