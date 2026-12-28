@@ -13,6 +13,7 @@ import {
 import { localize } from "../localize";
 import { showConfirmationDialog, showToast } from "../ha-helpers";
 import type { HomeAssistant, DeviceInfo, ChannelInfo, MaintenanceData } from "../types";
+import { errorMessage } from "@hmip/panel-api";
 
 @safeCustomElement("hm-device-detail")
 export class HmDeviceDetail extends LitElement {
@@ -50,7 +51,7 @@ export class HmDeviceDetail extends LitElement {
       this._device = devices.find((d) => d.address === this.deviceAddress) ?? null;
       this._hasSchedule = scheduleDevices.some((sd) => sd.address === this.deviceAddress);
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }

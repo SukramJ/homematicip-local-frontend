@@ -6,6 +6,7 @@ import { listDevices, getLinkableChannels, addLink } from "../api";
 import { localize } from "../localize";
 import { showToast } from "../ha-helpers";
 import type { HomeAssistant, DeviceInfo, ChannelInfo, LinkableChannel } from "../types";
+import { errorMessage } from "@hmip/panel-api";
 
 type WizardStep = "select-channel" | "select-peer" | "confirm";
 
@@ -44,7 +45,7 @@ export class HmAddLink extends LitElement {
       const devices = await listDevices(this.hass, this.entryId);
       this._device = devices.find((d) => d.address === this.deviceAddress) ?? null;
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }
@@ -134,7 +135,7 @@ export class HmAddLink extends LitElement {
       );
       this._filteredChannels = this._linkableChannels;
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }

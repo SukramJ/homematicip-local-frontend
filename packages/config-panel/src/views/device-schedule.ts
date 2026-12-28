@@ -55,6 +55,7 @@ import type {
   SaveDeviceEventDetail,
 } from "@hmip/schedule-ui";
 import type { ClimateValidationMessageKey } from "@hmip/schedule-core";
+import { errorMessage } from "@hmip/panel-api";
 
 const DEVICE_MODE_HINTS: Record<string, string> = {
   "HmIP-BSL": "device_schedule.device_mode_hint_bsl",
@@ -157,7 +158,7 @@ export class HmDeviceSchedule extends LitElement {
         await this._loadSchedule(dev);
       }
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }

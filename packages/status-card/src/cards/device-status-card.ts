@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { HomeAssistant, DeviceInfo } from "@hmip/panel-api";
-import { listDevices } from "@hmip/panel-api";
+import { errorMessage, listDevices } from "@hmip/panel-api";
 import { cardStyles } from "../styles";
 import { getStatusTranslations, type StatusCardTranslations } from "../localization";
 
@@ -95,7 +95,7 @@ export class HomematicipDeviceStatusCard extends LitElement {
       this._problemCount = this._devices.filter((d) => d.severity !== "ok").length;
       this._error = "";
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }

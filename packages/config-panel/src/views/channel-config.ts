@@ -19,6 +19,7 @@ import { UnsavedGuard } from "../unsaved-guard";
 import "../components/config-form";
 import { formatParameterValue } from "../components/form-parameter";
 import type { HomeAssistant, FormSchema } from "../types";
+import { errorMessage } from "@hmip/panel-api";
 
 @safeCustomElement("hm-channel-config")
 export class HmChannelConfig extends LitElement {
@@ -133,7 +134,7 @@ export class HmChannelConfig extends LitElement {
       this._sessionActive = true;
       this._startSessionTimer();
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }
@@ -217,7 +218,7 @@ export class HmChannelConfig extends LitElement {
         await this._refreshSchemaValues();
       }
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     }
   }
 
@@ -236,7 +237,7 @@ export class HmChannelConfig extends LitElement {
         await this._refreshSchemaValues();
       }
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     }
   }
 
@@ -252,7 +253,7 @@ export class HmChannelConfig extends LitElement {
       );
       this._pendingChanges = new Map();
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     }
   }
 
@@ -371,7 +372,7 @@ export class HmChannelConfig extends LitElement {
         }
       }
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
       showToast(this, { message: this._l("channel_config.save_failed") });
     } finally {
       this._saving = false;

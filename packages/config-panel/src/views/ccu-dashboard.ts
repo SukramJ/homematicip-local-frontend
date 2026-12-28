@@ -32,6 +32,7 @@ import type {
   ServiceMessage,
   AlarmMessage,
 } from "../panel-api";
+import { errorMessage } from "@hmip/panel-api";
 
 type CcuSubTab = "general" | "pairing" | "messages" | "signal" | "firmware";
 
@@ -128,7 +129,7 @@ export class HmCcuDashboard extends LitElement {
         this._startInstallModePolling();
       }
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
       this._scheduleNextPoll();

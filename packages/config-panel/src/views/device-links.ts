@@ -6,6 +6,7 @@ import { listDeviceLinks, removeLink } from "../api";
 import { localize } from "../localize";
 import { showConfirmationDialog, showToast } from "../ha-helpers";
 import type { HomeAssistant, LinkInfo } from "../types";
+import { errorMessage } from "@hmip/panel-api";
 
 @safeCustomElement("hm-device-links")
 export class HmDeviceLinks extends LitElement {
@@ -54,7 +55,7 @@ export class HmDeviceLinks extends LitElement {
         this.deviceAddress,
       );
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }

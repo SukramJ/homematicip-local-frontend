@@ -4,6 +4,12 @@ All notable changes to the HomematicIP Local Frontend monorepo.
 
 This project does not cut a version tag per change, so entries are grouped by **date** (newest first) rather than by released version. The initial `1.0.0` baseline is retained at the end. Routine dependency bumps and CI/chore changes are omitted. Contributions from people other than the maintainer are credited with their GitHub handle next to the PR number.
 
+## 2026-12-28
+
+### Config panel and cards — error messages instead of "[object Object]"
+
+When Home Assistant refused a command, the panel and the cards showed `[object Object]` instead of the reason: Home Assistant answers with a plain `{code, message}` object, not with an `Error`. They now show its message. The same goes for openccu-loom's device editor in the panel, which gets every refusal as an `Error` (homematicip_local#1506). With that, the schedule cards' hint about missing permissions also appears when Home Assistant answers `unauthorized`.
+
 ## 2026-12-18
 
 ### Schedule editors — time fields work on a touchscreen in Firefox

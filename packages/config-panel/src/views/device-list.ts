@@ -7,6 +7,7 @@ import { localize } from "../localize";
 import "../components/device-row";
 import "../components/interface-header";
 import type { HomeAssistant, DeviceInfo } from "../types";
+import { errorMessage } from "@hmip/panel-api";
 
 /**
  * Below this many devices the plain (non-virtualized) list is used: virtualizing
@@ -44,7 +45,7 @@ export class HmDeviceList extends LitElement {
     try {
       this._devices = await listDevices(this.hass, this.entryId);
     } catch (err) {
-      this._error = err instanceof Error ? err.message : String(err);
+      this._error = errorMessage(err);
       this._devices = [];
     } finally {
       this._loading = false;

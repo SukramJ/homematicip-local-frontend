@@ -12,6 +12,7 @@
  * The commands are admin-only and accept loom entries only
  * (homematicip_local `loom_editor.py`).
  */
+import { asError } from "./error-message";
 import type { HomeAssistant } from "./types";
 
 /** `homematicip_local/loom/editor/manifest`: whether the entry's daemon serves the editor. */
@@ -67,7 +68,8 @@ export async function getLoomEditorManifest(
  * Relays one editor call. Resolves with the daemon's status and body whatever
  * the status is — a 409, 422 or 423 is something the editor shows. Rejects
  * only with the relay's own errors: the daemon was not reached, or the relay
- * refused the call (route outside the manifest, foreign central).
+ * refused the call (route outside the manifest, foreign central). The rejection
+ * is an `Error`, which is what the component reads its message from.
  */
 export async function loomEditorRequest(
   hass: HomeAssistant,
@@ -85,7 +87,11 @@ export async function loomEditorRequest(
   // A GET carries no body; sending `body: undefined` would serialise as a
   // missing key anyway, but an explicit `null` would reach the daemon as one.
   if (req.body !== undefined) message.body = req.body;
-  return hass.callWS<LoomEditorResponse>(message);
+  try {
+    return await hass.callWS<LoomEditorResponse>(message);
+  } catch (err) {
+    throw asError(err);
+  }
 }
 
 /**

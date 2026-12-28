@@ -7,6 +7,7 @@ import { localize } from "../localize";
 import { showConfirmationDialog, showToast } from "../ha-helpers";
 import { formatParameterValue } from "../components/form-parameter";
 import type { HomeAssistant, HistoryEntry, FormSchema, FormParameter } from "../types";
+import { errorMessage } from "@hmip/panel-api";
 
 @safeCustomElement("hm-change-history")
 export class HmChangeHistory extends LitElement {
@@ -39,7 +40,7 @@ export class HmChangeHistory extends LitElement {
       this._entries = result.entries;
       this._total = result.total;
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }

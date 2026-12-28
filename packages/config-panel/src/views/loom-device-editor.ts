@@ -3,7 +3,7 @@ import { property, state } from "lit/decorators.js";
 import { safeCustomElement } from "../safe-element";
 import { sharedStyles } from "../styles";
 import { localize } from "../localize";
-import { createLoomEditorTransport, getLoomEditorManifest } from "@hmip/panel-api";
+import { errorMessage, createLoomEditorTransport, getLoomEditorManifest } from "@hmip/panel-api";
 import type { LoomEditorTransport } from "@hmip/panel-api";
 import type { HomeAssistant } from "../types";
 
@@ -126,7 +126,7 @@ export class HmLoomDeviceEditor extends LitElement {
       this._stale = HmLoomDeviceEditor.definedFrom !== manifest.module_url;
     } catch (err) {
       if (entryId !== this._loadedFor) return;
-      this._error = err instanceof Error ? err.message : String(err);
+      this._error = errorMessage(err);
       this._state = "failed";
       return;
     }

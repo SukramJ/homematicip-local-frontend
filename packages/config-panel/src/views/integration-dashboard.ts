@@ -22,7 +22,7 @@ import type {
   FeatureOverview,
 } from "../panel-api";
 import { catalogText } from "./feature-overview-text";
-import { loadEntryEntityIds, getRadioLevels, dcLevelClass, csLevelClass } from "@hmip/panel-api";
+import { errorMessage, loadEntryEntityIds, getRadioLevels, dcLevelClass, csLevelClass } from "@hmip/panel-api";
 
 @safeCustomElement("hm-integration-dashboard")
 export class HmIntegrationDashboard extends LitElement {
@@ -100,7 +100,7 @@ export class HmIntegrationDashboard extends LitElement {
         await this._loadEntryEntityIds();
       }
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
       this._scheduleNextPoll();

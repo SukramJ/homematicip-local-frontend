@@ -7,6 +7,7 @@ import type {
   IncidentsResult,
 } from "@hmip/panel-api";
 import {
+  errorMessage,
   getSystemHealth,
   getDeviceStatistics,
   getIncidents,
@@ -110,7 +111,7 @@ export class HomematicipSystemHealthCard extends LitElement {
 
       this._error = "";
     } catch (err) {
-      this._error = String(err);
+      this._error = errorMessage(err);
     } finally {
       this._loading = false;
     }
