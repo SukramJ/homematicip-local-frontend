@@ -22,7 +22,7 @@
     "@rollup/plugin-replace": "^6.1.0",
     "@rollup/plugin-terser": "^1.1.0",
     "@rollup/plugin-typescript": "^12.4.0",
-    "rollup": "^4.70.2",
+    "rollup": "^4.71.1",
     "typescript": "^6.0.3"
   }
 }
