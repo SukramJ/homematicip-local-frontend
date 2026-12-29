@@ -4,6 +4,12 @@ All notable changes to the HomematicIP Local Frontend monorepo.
 
 This project does not cut a version tag per change, so entries are grouped by **date** (newest first) rather than by released version. The initial `1.0.0` baseline is retained at the end. Routine dependency bumps and CI/chore changes are omitted. Contributions from people other than the maintainer are credited with their GitHub handle next to the PR number.
 
+## 2026-12-30
+
+### Config panel — device firmware files
+
+A new tab "Device Firmware" lists the firmware files a CCU stores, uploads and deletes them, shows their changelogs, and searches eQ-3 for newer firmware and has it stored on the CCU. It appears for administrators when the integration reports `firmware_files` for the entry, which it does for openccu-loom 0.127.0 or newer; the rest of the CCU dashboard stays with the direct CCU connection.
+
 ## 2026-12-28
 
 ### Config panel and cards — error messages instead of "[object Object]"

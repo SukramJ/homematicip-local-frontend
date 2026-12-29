@@ -318,7 +318,8 @@
   "tabs": {
     "devices": "Geräte",
     "integration": "Integration",
-    "ccu": "OpenCCU"
+    "ccu": "OpenCCU",
+    "firmware": "Geräte-Firmware"
   },
   "integration": {
     "system_health": "Systemzustand",
@@ -520,6 +521,44 @@
       "enable_program_scan": "Programm-Import aktivieren",
       "sysvar_value_change": "Experimentelle Funktionen: SYSVAR_VALUE_CHANGE",
       "mqtt": "MQTT aktivieren"
+    }
+  },
+  "firmware_files": {
+    "title": "Geräte-Firmwaredateien",
+    "description": "Die Dateien, die auf der CCU liegen und die sie ihren Geräten anbietet. Das Ablegen aktualisiert kein Gerät; die CCU überträgt die Datei erst.",
+    "upload": "Datei hochladen",
+    "uploading": "Wird hochgeladen...",
+    "empty": "Auf der CCU liegen keine Geräte-Firmwaredateien.",
+    "device_type": "Gerätetyp",
+    "version": "Version",
+    "min_system_version": "CCU-Firmware ab",
+    "changelog": "Änderungen",
+    "no_changelog": "Diese Datei hat kein Änderungsprotokoll.",
+    "delete": "Löschen",
+    "deleting": "Wird gelöscht...",
+    "delete_title": "Firmwaredatei löschen",
+    "delete_text": "Die Firmware {version} für {name} von der CCU löschen? Auf Geräten bereits installierte Firmware bleibt.",
+    "deleted": "Firmware {version} für {name} gelöscht.",
+    "stored": "Firmware {version} für {name} auf der CCU abgelegt.",
+    "refresh_failed": "Diese Schnittstellen übernehmen die Änderung erst beim nächsten Start: {interfaces}.",
+    "offers_title": "Neuere Firmware von eQ-3",
+    "offers_description": "Die Suche fragt den Server von eQ-3 und übermittelt die Firmware-Version der CCU, beim Abruf einer Datei auch den Gerätetyp.",
+    "search": "Bei eQ-3 suchen",
+    "searching": "Suche läuft...",
+    "no_offers": "eQ-3 hat keine neuere Firmware für deine Geräte.",
+    "installed_version": "Installiert",
+    "devices": "Geräte",
+    "already_stored": "Auf der CCU",
+    "fetch": "Abrufen",
+    "fetching": "Wird abgerufen...",
+    "errors": {
+      "not_an_archive": "Das ist keine Firmwaredatei: Erwartet wird eine .tgz-Datei von eQ-3.",
+      "no_info": "Die Datei nennt den Gerätetyp nicht, für den sie ist.",
+      "no_firmware": "Die Datei enthält keine Firmware.",
+      "too_large": "Die Datei ist zu groß.",
+      "needs_newer_system": "Die Datei braucht die CCU-Firmware {version} oder neuer.",
+      "refused_by_system": "Die CCU hat die Datei abgelehnt.",
+      "source_unavailable": "Der Firmware-Server von eQ-3 ist nicht erreichbar."
     }
   }
 }

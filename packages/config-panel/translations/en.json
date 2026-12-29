@@ -318,7 +318,8 @@
   "tabs": {
     "devices": "Devices",
     "integration": "Integration",
-    "ccu": "OpenCCU"
+    "ccu": "OpenCCU",
+    "firmware": "Device Firmware"
   },
   "integration": {
     "system_health": "System Health",
@@ -520,6 +521,44 @@
       "enable_program_scan": "Enable program import",
       "sysvar_value_change": "Experimental features: SYSVAR_VALUE_CHANGE",
       "mqtt": "Enable MQTT"
+    }
+  },
+  "firmware_files": {
+    "title": "Device firmware files",
+    "description": "The files the CCU stores and offers its devices. Storing a file does not update a device; the CCU transfers it first.",
+    "upload": "Upload file",
+    "uploading": "Uploading...",
+    "empty": "The CCU stores no device firmware files.",
+    "device_type": "Device type",
+    "version": "Version",
+    "min_system_version": "CCU firmware from",
+    "changelog": "Changelog",
+    "no_changelog": "This file has no changelog.",
+    "delete": "Delete",
+    "deleting": "Deleting...",
+    "delete_title": "Delete firmware file",
+    "delete_text": "Delete the firmware {version} for {name} from the CCU? Firmware already installed on devices stays.",
+    "deleted": "Firmware {version} for {name} deleted.",
+    "stored": "Firmware {version} for {name} stored on the CCU.",
+    "refresh_failed": "These interfaces take it up only at their next start: {interfaces}.",
+    "offers_title": "Newer firmware from eQ-3",
+    "offers_description": "The search asks eQ-3's server and sends the firmware version of the CCU, and the device type of a file you fetch.",
+    "search": "Search at eQ-3",
+    "searching": "Searching...",
+    "no_offers": "eQ-3 has no newer firmware for your devices.",
+    "installed_version": "Installed",
+    "devices": "Devices",
+    "already_stored": "On the CCU",
+    "fetch": "Fetch",
+    "fetching": "Fetching...",
+    "errors": {
+      "not_an_archive": "This is not a firmware file: a .tgz file from eQ-3 is expected.",
+      "no_info": "The file does not name the device type it is for.",
+      "no_firmware": "The file contains no firmware.",
+      "too_large": "The file is too large.",
+      "needs_newer_system": "The file needs CCU firmware {version} or newer.",
+      "refused_by_system": "The CCU refused the file.",
+      "source_unavailable": "eQ-3's firmware server cannot be reached."
     }
   }
 }

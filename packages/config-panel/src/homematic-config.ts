@@ -72,13 +72,17 @@ const LIT_DEVICE_VIEWS: ReadonlySet<PanelView> = new Set<PanelView>([
  * capability — one of them narrower — is worse than one, and the loom daemon
  * is the side that actually owns the state.
  *
+ * The device firmware files are the one part a loom entry gets, as a tab of
+ * its own (`hm-firmware-files`): it follows `firmware_files`, which says what
+ * the entry's backend offers, not this list.
+ *
  * The same argument shapes the device views: on a loom entry the panel does
  * not render its own Lit views but hosts the daemon's device editor
  * (`hm-loom-device-editor`), so the daemon stays the one implementation.
  */
 const CCU_DASHBOARD_BACKENDS: readonly string[] = ["CCU"];
 
-type PanelTab = "devices" | "integration" | "ccu";
+type PanelTab = "devices" | "integration" | "ccu" | "firmware";
 
 type PanelView =
   | "device-list"
@@ -92,7 +96,8 @@ type PanelView =
   | "loom-editor"
   | "integration-dashboard"
   | "feature-overview"
-  | "ccu-dashboard";
+  | "ccu-dashboard"
+  | "firmware-files";
 
 @safeCustomElement("homematic-config")
 export class HomematicConfigPanel extends LitElement {
@@ -398,6 +403,10 @@ export class HomematicConfigPanel extends LitElement {
     if (!this._entryId) return;
     try {
       this._permissions = await getUserPermissions(this.hass, this._entryId);
+      // Another entry may not offer the open tab.
+      if (this._view === "firmware-files" && !this._permissions.firmware_files) {
+        this._switchTab("devices");
+      }
     } catch {
       // Fallback: if endpoint not available (backend not yet updated), assume admin
       this._permissions = { is_admin: true, permissions: [], backend: null };
@@ -413,6 +422,9 @@ export class HomematicConfigPanel extends LitElement {
     switch (view) {
       case "ccu-dashboard":
         await import("./views/ccu-dashboard");
+        break;
+      case "firmware-files":
+        await import("./views/firmware-files");
         break;
       case "integration-dashboard":
         await import("./views/integration-dashboard");
@@ -493,6 +505,9 @@ export class HomematicConfigPanel extends LitElement {
       case "ccu":
         this._view = "ccu-dashboard";
         break;
+      case "firmware":
+        this._view = "firmware-files";
+        break;
     }
     this._ensureView(this._view);
     this._updateUrlHash();
@@ -510,6 +525,9 @@ export class HomematicConfigPanel extends LitElement {
       tabs.push({ id: "integration", label: this._l("tabs.integration") });
       if (CCU_DASHBOARD_BACKENDS.includes(this._permissions?.backend ?? "")) {
         tabs.push({ id: "ccu", label: this._l("tabs.ccu") });
+      }
+      if (this._permissions?.firmware_files) {
+        tabs.push({ id: "firmware", label: this._l("tabs.firmware") });
       }
     }
     return html`
@@ -685,6 +703,18 @@ export class HomematicConfigPanel extends LitElement {
           this._view,
           html`<div class="view-content">
             <hm-ccu-dashboard .hass=${this.hass} .entryId=${this._entryId}></hm-ccu-dashboard>
+          </div>`,
+        )}
+      `;
+    }
+
+    if (this._view === "firmware-files") {
+      return html`
+        ${this._renderToolbar()} ${this._renderEntrySelector()} ${this._renderTabs()}
+        ${keyed(
+          this._view,
+          html`<div class="view-content">
+            <hm-firmware-files .hass=${this.hass} .entryId=${this._entryId}></hm-firmware-files>
           </div>`,
         )}
       `;

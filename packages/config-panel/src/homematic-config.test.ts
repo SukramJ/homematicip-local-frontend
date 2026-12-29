@@ -68,6 +68,7 @@ interface Entry {
   isAdmin?: boolean;
   editor?: boolean;
   permissionsFail?: boolean;
+  firmwareFiles?: boolean;
   /** What `loom/editor/manifest` rejects with for this entry, in `callWS`'s shape. */
   manifestRejects?: unknown;
 }
@@ -85,7 +86,11 @@ function hassFor(entries: Entry[]): FakeHass {
       [PERMISSIONS]: (m: WsMessage) => {
         const entry = byId.get(m.entry_id as string)!;
         if (entry.permissionsFail) throw new Error("get_user_permissions failed");
-        return userPermissions({ backend: entry.backend, is_admin: entry.isAdmin ?? true });
+        return userPermissions({
+          backend: entry.backend,
+          is_admin: entry.isAdmin ?? true,
+          ...(entry.firmwareFiles === undefined ? {} : { firmware_files: entry.firmwareFiles }),
+        });
       },
       // Like the relay: it answers for loom entries only (`_get_relay`,
       // homematicip_local `loom_editor.py`). `callWS` rejects with the
@@ -101,6 +106,7 @@ function hassFor(entries: Entry[]): FakeHass {
           module_url: "/homematicip_local/loom-editor/x/h.js",
         };
       },
+      "homematicip_local/ccu/list_firmware_files": { files: [] },
       [LIST_DEVICES]: { devices: [deviceInfo({ address: "000ABCDE", name: "Lampe" })] },
     },
   });
@@ -549,5 +555,43 @@ describe("homematic-config feature overview", () => {
       expect(panel.renderRoot.querySelector("hm-feature-overview")).not.toBeNull(),
     );
     await vi.waitFor(() => expect(hass.sentOf(FEATURES).length).toBeGreaterThan(0));
+  });
+});
+
+describe("device firmware tab", () => {
+  it("shows where the backend offers the files, to administrators", async () => {
+    const loom = { id: "loom", backend: "openccu-loom" };
+    for (const [entry, shown] of [
+      [{ ...loom, firmwareFiles: true }, true],
+      [{ ...loom, firmwareFiles: false }, false],
+      [loom, false],
+      [{ ...loom, firmwareFiles: true, isAdmin: false }, false],
+    ] as [Entry, boolean][]) {
+      const panel = await mountPanel(hassFor([entry]));
+      expect(tabLabels(panel).includes("Device Firmware")).toBe(shown);
+      panel.remove();
+    }
+  });
+
+  it("returns to the devices when the next entry does not offer them", async () => {
+    const panel = await mountPanel(
+      hassFor([
+        { id: "loom", backend: "openccu-loom", firmwareFiles: true },
+        { id: "ccu", backend: "CCU", firmwareFiles: false },
+      ]),
+    );
+    await pickEntry(panel, "loom");
+    await vi.waitFor(() => {
+      const tab = [...panel.renderRoot.querySelectorAll<HTMLElement>(".tab")].find(
+        (t) => t.textContent?.trim() === "Device Firmware",
+      );
+      expect(tab).toBeDefined();
+      tab!.click();
+    });
+    await panel.updateComplete;
+    expect(panel.renderRoot.querySelector("hm-firmware-files")).not.toBeNull();
+    await pickEntry(panel, "ccu");
+    await vi.waitFor(() => expect(panel.renderRoot.querySelector("hm-device-list")).not.toBeNull());
+    expect(panel.renderRoot.querySelector("hm-firmware-files")).toBeNull();
   });
 });
