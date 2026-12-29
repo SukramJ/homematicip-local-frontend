@@ -23,6 +23,8 @@ export interface HassConnection {
 
 export interface HomeAssistant {
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
+  /** `fetch` with the session's token, on Home Assistant's own origin. */
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
   connection?: HassConnection;
   states?: Record<string, HassEntity>;
   config: { language: string };
@@ -275,12 +277,44 @@ export interface IgnoredChannelValues {
   parameters: IgnoredParameter[];
 }
 
+// --- Device firmware files ---
+
+/** A firmware file the CCU stores and offers its devices. */
+export interface FirmwareFile {
+  id: string;
+  /** The device type the firmware is for. */
+  name: string;
+  version: string;
+  /** Oldest CCU firmware the file works with. */
+  min_system_version: string | null;
+}
+
+/** A stored or removed file. */
+export interface FirmwareFileChange {
+  file: FirmwareFile;
+  /** Interfaces that did not read the files again; they do at their next start. */
+  refresh_failed: string[];
+}
+
+/** Firmware eQ-3 publishes that is newer than what devices run. */
+export interface FirmwareOffer {
+  name: string;
+  version: string;
+  /** Oldest firmware among the devices it is for. */
+  installed_version: string;
+  device_count: number;
+  /** Whether the CCU already stores this version. */
+  stored: boolean;
+}
+
 // --- Permissions ---
 
 export interface UserPermissions {
   is_admin: boolean;
   permissions: string[];
   backend: string | null;
+  /** Whether the entry's CCU stores firmware files this panel can manage; absent before 2.14.1. */
+  firmware_files?: boolean;
 }
 
 /**

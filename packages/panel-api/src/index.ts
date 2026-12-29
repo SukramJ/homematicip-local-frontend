@@ -50,6 +50,9 @@ export type {
   SignalQualityDevice,
   FirmwareDevice,
   FirmwareOverview,
+  FirmwareFile,
+  FirmwareFileChange,
+  FirmwareOffer,
 } from "./types";
 
 export { BACKEND_LOOM } from "./types";
@@ -140,3 +143,13 @@ export {
   getAlarmMessages,
   acknowledgeAlarmMessage,
 } from "./ccu-api";
+
+// Device firmware files
+export {
+  listFirmwareFiles,
+  getFirmwareChangelog,
+  uploadFirmwareFile,
+  deleteFirmwareFile,
+  listFirmwareOffers,
+  downloadFirmwareOffer,
+} from "./firmware-files-api";
