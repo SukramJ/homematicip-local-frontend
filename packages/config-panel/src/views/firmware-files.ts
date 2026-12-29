@@ -403,6 +403,16 @@ export class HmFirmwareFiles extends LitElement {
         .actions {
           white-space: normal;
         }
+
+        .card-content {
+          padding: 0 8px 12px;
+        }
+
+        th,
+        td {
+          padding: 6px 4px;
+          font-size: 13px;
+        }
       }
     `,
   ];
