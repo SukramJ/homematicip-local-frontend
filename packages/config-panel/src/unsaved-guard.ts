@@ -72,10 +72,26 @@ interface UnsavedGuardOptions {
   promptDiscard: () => Promise<boolean>;
 }
 
+/** The guards that currently hold unsaved changes. */
+const armedGuards = new Set<UnsavedGuard>();
+
+/**
+ * Ask about the unsaved changes on screen before the panel leaves the view by
+ * itself, as it does on the browser's back button. Resolves true when there are
+ * none or the user discards them.
+ */
+export async function confirmLeave(): Promise<boolean> {
+  for (const guard of armedGuards) {
+    if (!(await guard.confirmLeave())) return false;
+  }
+  return true;
+}
+
 /**
  * Guards against losing unsaved changes when the user leaves the view by means
  * the view itself does not control: a click on HA's sidebar or any other in-app
- * link, and a browser reload/close.
+ * link, and a browser reload/close. The panel asks through `confirmLeave()`
+ * before it follows the browser's back button.
  *
  * The view's own back button is not covered — it handles the prompt itself.
  *
@@ -106,8 +122,13 @@ export class UnsavedGuard implements ReactiveController {
     this._disarm();
   }
 
+  confirmLeave(): Promise<boolean> {
+    return this._options.isDirty() ? this._options.promptDiscard() : Promise.resolve(true);
+  }
+
   private _arm(): void {
     if (this._armed) return;
+    armedGuards.add(this);
     window.addEventListener("click", this._handleClick, true);
     window.addEventListener("beforeunload", this._handleUnload);
     this._armed = true;
@@ -115,6 +136,7 @@ export class UnsavedGuard implements ReactiveController {
 
   private _disarm(): void {
     if (!this._armed) return;
+    armedGuards.delete(this);
     window.removeEventListener("click", this._handleClick, true);
     window.removeEventListener("beforeunload", this._handleUnload);
     this._armed = false;
