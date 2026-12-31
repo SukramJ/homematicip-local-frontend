@@ -25,6 +25,12 @@ import {
   parseSimpleWeekdaySchedule,
   timeBlocksToSimpleWeekdayData,
   validateSimpleWeekdayData,
+  validateSimpleProfileData,
+  describeLockEntries,
+  isScheduleEntries,
+  readImportFile,
+  ImportFileTooLargeError,
+  WEEKDAYS,
   calculateBaseTemperature,
   createEmptyEntry,
   scheduleToBackend,
@@ -332,6 +338,8 @@ export class HmDeviceSchedule extends LitElement {
   // Editor event handlers
   private async _onSaveSchedule(e: CustomEvent<SaveScheduleDetail>): Promise<void> {
     if (!this._selectedDevice || !this._climateData) return;
+    const device = this._selectedDevice;
+    const profile = this._selectedProfile;
 
     // The editor reports every weekday it changed. The backend stores one
     // weekday per call, so they go out in order; the first failure stops the
@@ -354,8 +362,8 @@ export class HmDeviceSchedule extends LitElement {
         await setClimateScheduleWeekday(
           this.hass,
           this.entryId,
-          this._selectedDevice.address,
-          this._selectedProfile,
+          device.address,
+          profile,
           weekday,
           data.base_temperature,
           data.periods.map((p) => ({ ...p })),
@@ -363,7 +371,7 @@ export class HmDeviceSchedule extends LitElement {
       }
       showToast(this, { message: this._l("device_schedule.save_success") });
       this._editingWeekday = undefined;
-      await this._loadSchedule(this._selectedDevice);
+      await this._loadSchedule(device);
     } catch {
       showToast(this, { message: this._l("device_schedule.save_failed") });
     } finally {
@@ -412,34 +420,113 @@ export class HmDeviceSchedule extends LitElement {
     input.accept = ".json";
     input.onchange = async () => {
       const file = input.files?.[0];
-      if (!file || !this._selectedDevice) return;
+      const device = this._selectedDevice;
+      if (!file || !device) return;
       try {
-        const text = await file.text();
-        const data = JSON.parse(text);
-        const confirmed = await showConfirmationDialog(this, {
-          title: this._l("device_schedule.import_confirm_title"),
-          text: this._l("device_schedule.import_confirm_text"),
-          confirmText: this._l("device_schedule.import"),
-          dismissText: this._l("common.cancel"),
-        });
-        if (!confirmed) return;
-
-        if (this._selectedDevice.schedule_type === "climate") {
-          this._climateData = {
-            ...this._climateData!,
-            schedule_data: data,
-          };
-          showToast(this, { message: this._l("device_schedule.import_success") });
+        const data: unknown = JSON.parse(await readImportFile(file));
+        if (device.schedule_type === "climate") {
+          await this._importClimateSchedule(device, data);
         } else {
-          await setDeviceSchedule(this.hass, this.entryId, this._selectedDevice.address, data);
-          showToast(this, { message: this._l("device_schedule.import_success") });
-          await this._loadSchedule(this._selectedDevice);
+          await this._importDeviceSchedule(device, data);
         }
-      } catch {
-        showToast(this, { message: this._l("device_schedule.import_failed") });
+      } catch (err) {
+        showToast(this, {
+          message:
+            err instanceof ImportFileTooLargeError
+              ? this._l("common.file_too_large")
+              : this._l("device_schedule.import_failed"),
+        });
       }
     };
     input.click();
+  }
+
+  private _confirmImport(text: string): Promise<boolean> {
+    return showConfirmationDialog(this, {
+      title: this._l("device_schedule.import_confirm_title"),
+      text,
+      confirmText: this._l("device_schedule.import"),
+      dismissText: this._l("common.cancel"),
+    });
+  }
+
+  /** Write an imported week to the selected profile. Rejects when it is not valid. */
+  private async _importClimateSchedule(device: ScheduleDeviceInfo, data: unknown): Promise<void> {
+    const entryId = this.entryId;
+    const profile = this._selectedProfile;
+    const minTemp = this._climateData?.min_temp ?? 5;
+    const maxTemp = this._climateData?.max_temp ?? 30.5;
+    const week = data as SimpleProfileData;
+    if (
+      validateSimpleProfileData(data) ||
+      WEEKDAYS.some((weekday) => validateSimpleWeekdayData(week[weekday]!, minTemp, maxTemp))
+    ) {
+      throw new Error("The file holds no valid schedule for this device");
+    }
+
+    const confirmed = await this._confirmImport(
+      this._l("device_schedule.import_confirm_climate", { device: device.name, profile }),
+    );
+    if (!confirmed) return;
+
+    this._saving = true;
+    try {
+      for (const weekday of WEEKDAYS) {
+        const { base_temperature: baseTemperature, periods } = week[weekday]!;
+        await setClimateScheduleWeekday(
+          this.hass,
+          entryId,
+          device.address,
+          profile,
+          weekday,
+          baseTemperature,
+          periods.map((p) => ({ ...p })),
+        );
+      }
+      showToast(this, { message: this._l("device_schedule.import_success") });
+    } finally {
+      this._saving = false;
+      // Also after a failure: the weekdays before it are written.
+      await this._loadSchedule(device);
+    }
+  }
+
+  /** Replace the device's schedule by an imported one. Rejects when it is none. */
+  private async _importDeviceSchedule(device: ScheduleDeviceInfo, data: unknown): Promise<void> {
+    const entries = (data as { entries?: unknown } | null)?.entries;
+    if (!isScheduleEntries(entries)) throw new Error("The file holds no schedule entries");
+
+    const entryId = this.entryId;
+    const list = this._buildDeviceListTranslations();
+    const lockEntries = describeLockEntries(entries, {
+      weekdays: list.weekdayShortLabels,
+      conditions: list.conditionLabels,
+      lockActions: {
+        lock_autorelock_end: this._l("device_schedule.lock_action_lock_autorelock_end"),
+        lock_autorelock_start: this._l("device_schedule.lock_action_lock_autorelock_start"),
+        unlock_autorelock_end: this._l("device_schedule.lock_action_unlock_autorelock_end"),
+        autorelock_end: this._l("device_schedule.lock_action_autorelock_end"),
+      },
+      permissions: {
+        granted: this._l("device_schedule.permission_granted"),
+        not_granted: this._l("device_schedule.permission_not_granted"),
+      },
+      permission: this._l("device_schedule.lock_permission"),
+    });
+    const question = this._l("device_schedule.import_confirm_text", {
+      device: device.name,
+      count: Object.keys(entries).length,
+    });
+    const confirmed = await this._confirmImport(
+      lockEntries.length > 0
+        ? `${question}\n\n${[this._l("device_schedule.import_lock_entries"), ...lockEntries].join("\n")}`
+        : question,
+    );
+    if (!confirmed) return;
+
+    await setDeviceSchedule(this.hass, entryId, device.address, data as Record<string, unknown>);
+    showToast(this, { message: this._l("device_schedule.import_success") });
+    await this._loadSchedule(device);
   }
 
   private _buildGridTranslations(): GridTranslations {

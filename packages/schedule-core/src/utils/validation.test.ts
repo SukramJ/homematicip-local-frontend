@@ -361,6 +361,26 @@ describe("validation", () => {
       const error = validateSimpleProfileData({ MONDAY: makeSimpleWeekday() });
       expect(error?.key).toBe("missingWeekday");
     });
+
+    it.each([
+      { base_temperature: "x", periods: [] },
+      { base_temperature: 17, periods: {} },
+      { base_temperature: 17, periods: [null] },
+      { base_temperature: 17, periods: [{ starttime: 6, endtime: "09:00", temperature: 21 }] },
+      {
+        base_temperature: 17,
+        periods: [{ starttime: "06:00", endtime: "09:00", temperature: "" }],
+      },
+    ])("should reject a weekday with values of another type: %j", (friday) => {
+      const error = validateSimpleProfileData({ ...makeFullSimpleProfile(), FRIDAY: friday });
+      expect(error).toEqual({ key: "invalidWeekdayData", params: { weekday: "FRIDAY" } });
+    });
+
+    it("should name a missing value of a period", () => {
+      const friday = { base_temperature: 17, periods: [{ starttime: "06:00", temperature: 21 }] };
+      const error = validateSimpleProfileData({ ...makeFullSimpleProfile(), FRIDAY: friday });
+      expect(error?.nested?.key).toBe("slotMissingValues");
+    });
   });
 
   describe("validateEntry", () => {

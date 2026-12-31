@@ -221,6 +221,25 @@ export function validateProfileData(data: unknown): ClimateValidationMessage | n
   return null;
 }
 
+/** Whether `data`, read from a file, has the types of a weekday's schedule. */
+function isWeekdayDataShape(data: object): data is SimpleWeekdayData {
+  const { base_temperature: baseTemperature, periods } = data as Record<string, unknown>;
+  return (
+    Number.isFinite(baseTemperature) &&
+    Array.isArray(periods) &&
+    periods.every((period) => {
+      if (typeof period !== "object" || period === null) return false;
+      const { starttime, endtime, temperature } = period as Record<string, unknown>;
+      // A missing value has its own message, see `validateSimpleWeekdayData`.
+      return (
+        ["string", "undefined"].includes(typeof starttime) &&
+        ["string", "undefined"].includes(typeof endtime) &&
+        (temperature === undefined || Number.isFinite(temperature))
+      );
+    })
+  );
+}
+
 /**
  * Validate simple profile data structure.
  */
@@ -251,11 +270,11 @@ export function validateSimpleProfileData(data: unknown): ClimateValidationMessa
     }
 
     const data = weekdayData as Record<string, unknown>;
-    if (!("base_temperature" in data) || !("periods" in data)) {
+    if (!isWeekdayDataShape(data)) {
       return { key: "invalidWeekdayData", params: { weekday } };
     }
 
-    const error = validateSimpleWeekdayData(weekdayData as SimpleWeekdayData);
+    const error = validateSimpleWeekdayData(data);
     if (error) {
       return { key: "weekdayValidationError", params: { weekday }, nested: error };
     }
