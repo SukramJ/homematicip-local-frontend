@@ -8,9 +8,6 @@ import {
   putParamset,
   sessionOpen,
   sessionSet,
-  sessionUndo,
-  sessionRedo,
-  sessionSave,
   sessionDiscard,
 } from "../api";
 import { localize } from "../localize";
@@ -20,6 +17,18 @@ import "../components/config-form";
 import { formatParameterValue } from "../components/form-parameter";
 import type { HomeAssistant, FormSchema } from "../types";
 import { errorMessage } from "@hmip/panel-api";
+import { UndoRedoHistory } from "@hmip/schedule-core";
+
+/** Steps the undo button goes back at most. */
+const MAX_UNDO_STEPS = 500;
+
+/** The paramset the view edits, fixed when an action starts. */
+interface ParamsetTarget {
+  entryId: string;
+  interfaceId: string;
+  channelAddress: string;
+  paramsetKey: string;
+}
 
 @safeCustomElement("hm-channel-config")
 export class HmChannelConfig extends LitElement {
@@ -40,59 +49,20 @@ export class HmChannelConfig extends LitElement {
   @state() private _validationErrors: Record<string, string> = {};
   @state() private _expertMode = false;
 
-  // Session state
-  @state() private _sessionActive = false;
+  // `_pendingChanges` is the only record of what will be written. The session on
+  // the integration's side only validates it, cross-parameter rules included.
+  private _history = new UndoRedoHistory<Map<string, unknown>>(MAX_UNDO_STEPS);
   @state() private _canUndo = false;
   @state() private _canRedo = false;
-
-  // Session timeout tracking (5-minute server session)
-  private static readonly _SESSION_WARNING_SECONDS = 270; // 4.5 minutes
-  private _sessionTimerId?: ReturnType<typeof setTimeout>;
+  private _sessionActive = false;
+  private _sessionQueue: Promise<void> = Promise.resolve();
+  private _sessionTask = 0;
 
   // Guards the HA sidebar / browser reload; the back button prompts on its own.
   private _unsavedGuard = new UnsavedGuard(this, {
     isDirty: () => this._isDirty,
     promptDiscard: () => this._promptDiscard(),
   });
-
-  disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._clearSessionTimer();
-  }
-
-  private _startSessionTimer(): void {
-    this._clearSessionTimer();
-    this._sessionTimerId = setTimeout(() => {
-      if (this._sessionActive) {
-        showToast(this, { message: this._l("channel_config.session_expiring") });
-        this._refreshSession();
-      }
-    }, HmChannelConfig._SESSION_WARNING_SECONDS * 1000);
-  }
-
-  private _clearSessionTimer(): void {
-    if (this._sessionTimerId !== undefined) {
-      clearTimeout(this._sessionTimerId);
-      this._sessionTimerId = undefined;
-    }
-  }
-
-  private async _refreshSession(): Promise<void> {
-    if (!this._sessionActive) return;
-    try {
-      await sessionOpen(
-        this.hass,
-        this.entryId,
-        this.interfaceId,
-        this.channelAddress,
-        this.paramsetKey,
-      );
-      this._startSessionTimer();
-    } catch {
-      this._sessionActive = false;
-      this._clearSessionTimer();
-    }
-  }
 
   updated(changedProps: Map<string, unknown>): void {
     if (
@@ -110,10 +80,9 @@ export class HmChannelConfig extends LitElement {
   private async _fetchSchema(): Promise<void> {
     this._loading = true;
     this._error = "";
-    this._pendingChanges = new Map();
-    this._validationErrors = {};
-    this._canUndo = false;
-    this._canRedo = false;
+    this._resetChanges();
+    this._sessionTask++; // Answers still on their way belong to the previous values.
+    this._sessionActive = false;
     try {
       this._schema = await getFormSchema(
         this.hass,
@@ -123,7 +92,6 @@ export class HmChannelConfig extends LitElement {
         this.channelType,
         this.paramsetKey,
       );
-      // Open server-side session
       await sessionOpen(
         this.hass,
         this.entryId,
@@ -132,7 +100,6 @@ export class HmChannelConfig extends LitElement {
         this.paramsetKey,
       );
       this._sessionActive = true;
-      this._startSessionTimer();
     } catch (err) {
       this._error = errorMessage(err);
     } finally {
@@ -148,144 +115,139 @@ export class HmChannelConfig extends LitElement {
     return this._pendingChanges.size > 0;
   }
 
-  private async _handleValueChanged(e: CustomEvent): Promise<void> {
+  private get _target(): ParamsetTarget {
+    const { entryId, interfaceId, channelAddress, paramsetKey } = this;
+    return { entryId, interfaceId, channelAddress, paramsetKey };
+  }
+
+  private _resetChanges(): void {
+    this._history.clear();
+    this._history.push(new Map());
+    this._showChanges(new Map());
+    this._validationErrors = {};
+  }
+
+  /** Show `changes` as the pending ones, without adding an undo step. */
+  private _showChanges(changes: Map<string, unknown>): void {
+    this._pendingChanges = changes;
+    this._canUndo = this._history.canUndo;
+    this._canRedo = this._history.canRedo;
+  }
+
+  private _applyChanges(changes: Map<string, unknown>): void {
+    this._history.push(changes);
+    this._showChanges(changes);
+  }
+
+  private _handleValueChanged(e: CustomEvent): void {
     const { parameterId, value, currentValue } = e.detail;
+    const shown = this._pendingChanges.has(parameterId)
+      ? this._pendingChanges.get(parameterId)
+      : currentValue;
+    if (value === shown) return;
 
-    // Local tracking (existing)
+    const changes = new Map(this._pendingChanges);
     if (value === currentValue) {
-      this._pendingChanges.delete(parameterId);
+      changes.delete(parameterId);
     } else {
-      this._pendingChanges.set(parameterId, value);
+      changes.set(parameterId, value);
     }
-    this._pendingChanges = new Map(this._pendingChanges);
+    this._applyChanges(changes);
+    this._validate([parameterId, value]);
+  }
 
-    // Server session sync
-    if (this._sessionActive) {
-      try {
-        const state = await sessionSet(
-          this.hass,
-          this.entryId,
-          this.channelAddress,
-          parameterId,
-          value,
-          this.paramsetKey,
-        );
-        this._canUndo = state.can_undo;
-        this._canRedo = state.can_redo;
-        this._validationErrors = state.validation_errors;
-      } catch {
+  /**
+   * Open a fresh session holding exactly `changes` and return its validation
+   * errors. Rejects when the integration does not offer a session.
+   */
+  private async _replaySession(
+    target: ParamsetTarget,
+    changes: Map<string, unknown>,
+  ): Promise<Record<string, string>> {
+    const { entryId, interfaceId, channelAddress, paramsetKey } = target;
+    await sessionOpen(this.hass, entryId, interfaceId, channelAddress, paramsetKey);
+    let errors: Record<string, string> = {};
+    for (const [parameter, value] of changes) {
+      const state = await sessionSet(
+        this.hass,
+        entryId,
+        channelAddress,
+        parameter,
+        value,
+        paramsetKey,
+      );
+      errors = state.validation_errors;
+    }
+    return errors;
+  }
+
+  /**
+   * Validate the pending changes. A single `edit` goes into the open session;
+   * everything else, and an edit the session does not take, replays all of them.
+   * The calls run one after another, and only the newest one's answer is shown.
+   */
+  private _validate(edit?: [parameter: string, value: unknown]): void {
+    const task = ++this._sessionTask;
+    const target = this._target;
+    const changes = this._pendingChanges;
+    this._sessionQueue = this._sessionQueue.then(async () => {
+      let errors: Record<string, string> | undefined;
+      if (edit && this._sessionActive) {
         try {
-          await sessionOpen(
-            this.hass,
-            this.entryId,
-            this.interfaceId,
-            this.channelAddress,
-            this.paramsetKey,
-          );
-          this._sessionActive = true;
-          this._startSessionTimer();
           const state = await sessionSet(
             this.hass,
-            this.entryId,
-            this.channelAddress,
-            parameterId,
-            value,
-            this.paramsetKey,
+            target.entryId,
+            target.channelAddress,
+            edit[0],
+            edit[1],
+            target.paramsetKey,
           );
-          this._canUndo = state.can_undo;
-          this._canRedo = state.can_redo;
-          this._validationErrors = state.validation_errors;
+          errors = state.validation_errors;
         } catch {
-          this._sessionActive = false;
+          // The integration no longer has the session: open a new one below.
         }
       }
-    }
-  }
-
-  private async _handleUndo(): Promise<void> {
-    if (!this._sessionActive) return;
-    try {
-      const result = await sessionUndo(
-        this.hass,
-        this.entryId,
-        this.channelAddress,
-        this.paramsetKey,
-      );
-      this._canUndo = result.can_undo;
-      this._canRedo = result.can_redo;
-      if (result.performed) {
-        // Refetch schema to reflect session state, reset local tracking
-        await this._refreshSchemaValues();
+      if (!errors) {
+        // A newer call replays its own, later state.
+        if (task !== this._sessionTask) {
+          this._sessionActive = false;
+          return;
+        }
+        try {
+          errors = await this._replaySession(target, changes);
+          this._sessionActive = true;
+        } catch {
+          // Without a session the values are validated when they are saved.
+          this._sessionActive = false;
+          errors = {};
+        }
       }
-    } catch (err) {
-      this._error = errorMessage(err);
-    }
+      if (task === this._sessionTask) this._validationErrors = errors;
+    });
   }
 
-  private async _handleRedo(): Promise<void> {
-    if (!this._sessionActive) return;
-    try {
-      const result = await sessionRedo(
-        this.hass,
-        this.entryId,
-        this.channelAddress,
-        this.paramsetKey,
-      );
-      this._canUndo = result.can_undo;
-      this._canRedo = result.can_redo;
-      if (result.performed) {
-        await this._refreshSchemaValues();
-      }
-    } catch (err) {
-      this._error = errorMessage(err);
-    }
+  private _handleUndo(): void {
+    const changes = this._history.undo();
+    if (!changes) return;
+    this._showChanges(changes);
+    this._validate();
   }
 
-  private async _refreshSchemaValues(): Promise<void> {
-    try {
-      this._schema = await getFormSchema(
-        this.hass,
-        this.entryId,
-        this.interfaceId,
-        this.channelAddress,
-        this.channelType,
-        this.paramsetKey,
-      );
-      this._pendingChanges = new Map();
-    } catch (err) {
-      this._error = errorMessage(err);
-    }
+  private _handleRedo(): void {
+    const changes = this._history.redo();
+    if (!changes) return;
+    this._showChanges(changes);
+    this._validate();
   }
 
   private _handleDiscard(): void {
-    this._pendingChanges = new Map();
-    this._validationErrors = {};
-    if (this._sessionActive) {
-      sessionDiscard(this.hass, this.entryId, this.channelAddress, this.paramsetKey)
-        .then(() => {
-          this._canUndo = false;
-          this._canRedo = false;
-          // Reopen session for a fresh start
-          return sessionOpen(
-            this.hass,
-            this.entryId,
-            this.interfaceId,
-            this.channelAddress,
-            this.paramsetKey,
-          );
-        })
-        .then(() => {
-          this._startSessionTimer();
-        })
-        .catch(() => {
-          /* best-effort */
-        });
-    }
+    this._resetChanges();
+    this._validate();
   }
 
   private _handleResetDefaults(): void {
     if (!this._schema) return;
-    this._pendingChanges = new Map();
+    const changes = new Map<string, unknown>();
     for (const section of this._schema.sections) {
       for (const param of section.parameters) {
         if (
@@ -293,18 +255,21 @@ export class HmChannelConfig extends LitElement {
           param.default !== undefined &&
           param.default !== param.current_value
         ) {
-          this._pendingChanges.set(param.id, param.default);
+          changes.set(param.id, param.default);
         }
       }
     }
-    this._pendingChanges = new Map(this._pendingChanges);
+    this._applyChanges(changes);
+    this._validate();
   }
 
   private async _handleSave(): Promise<void> {
     if (!this._isDirty || this._saving) return;
 
-    const changeCount = this._pendingChanges.size;
-    const changeSummary = [...this._pendingChanges.entries()]
+    // Exactly these values are listed, validated and written.
+    const changes = this._pendingChanges;
+    const target = this._target;
+    const changeSummary = [...changes.entries()]
       .map(([key, value]) => {
         const param = this._findParameter(key);
         const label = param?.label ?? key;
@@ -318,7 +283,7 @@ export class HmChannelConfig extends LitElement {
 
     const confirmed = await showConfirmationDialog(this, {
       title: this._l("channel_config.confirm_save_title"),
-      text: `${this._l("channel_config.confirm_save_text", { count: changeCount })}\n\n${changeSummary}`,
+      text: `${this._l("channel_config.confirm_save_text", { count: changes.size })}\n\n${changeSummary}`,
       confirmText: this._l("common.save"),
       dismissText: this._l("common.cancel"),
     });
@@ -328,54 +293,53 @@ export class HmChannelConfig extends LitElement {
     this._validationErrors = {};
 
     try {
-      if (this._sessionActive) {
-        // Use session save (validates + writes + logs history)
-        const result = await sessionSave(
-          this.hass,
-          this.entryId,
-          this.interfaceId,
-          this.channelAddress,
-          this.paramsetKey,
-        );
-        if (result.success) {
-          this._pendingChanges = new Map();
-          this._sessionActive = false;
-          this._clearSessionTimer();
-          showToast(this, { message: this._l("channel_config.save_success") });
-          await this._fetchSchema(); // Reopens session
-        } else if (Object.keys(result.validation_errors).length > 0) {
-          this._validationErrors = result.validation_errors;
-          showToast(this, { message: this._l("channel_config.validation_failed") });
-        } else {
-          showToast(this, { message: this._l("channel_config.save_failed") });
-        }
+      const errors = await this._validateForSave(target, changes);
+      if (Object.keys(errors).length > 0) {
+        this._validationErrors = errors;
+        showToast(this, { message: this._l("channel_config.validation_failed") });
+        return;
+      }
+
+      const result = await putParamset(
+        this.hass,
+        target.entryId,
+        target.interfaceId,
+        target.channelAddress,
+        Object.fromEntries(changes),
+        target.paramsetKey,
+      );
+      if (result.success) {
+        showToast(this, { message: this._l("channel_config.save_success") });
+        await this._fetchSchema();
+      } else if (Object.keys(result.validation_errors).length > 0) {
+        this._validationErrors = result.validation_errors;
+        showToast(this, { message: this._l("channel_config.validation_failed") });
       } else {
-        // Fallback to direct put
-        const changes = Object.fromEntries(this._pendingChanges);
-        const result = await putParamset(
-          this.hass,
-          this.entryId,
-          this.interfaceId,
-          this.channelAddress,
-          changes,
-          this.paramsetKey,
-        );
-        if (result.success) {
-          this._pendingChanges = new Map();
-          showToast(this, { message: this._l("channel_config.save_success") });
-          await this._fetchSchema();
-        } else if (Object.keys(result.validation_errors).length > 0) {
-          this._validationErrors = result.validation_errors;
-          showToast(this, { message: this._l("channel_config.validation_failed") });
-        } else {
-          showToast(this, { message: this._l("channel_config.save_failed") });
-        }
+        showToast(this, { message: this._l("channel_config.save_failed") });
       }
     } catch (err) {
       this._error = errorMessage(err);
       showToast(this, { message: this._l("channel_config.save_failed") });
     } finally {
       this._saving = false;
+    }
+  }
+
+  /** Validation errors of `changes`, checked in a session that holds nothing else. */
+  private async _validateForSave(
+    target: ParamsetTarget,
+    changes: Map<string, unknown>,
+  ): Promise<Record<string, string>> {
+    this._sessionTask++;
+    await this._sessionQueue;
+    try {
+      const errors = await this._replaySession(target, changes);
+      this._sessionActive = true;
+      return errors;
+    } catch {
+      // No session to be had: the write itself still validates every value.
+      this._sessionActive = false;
+      return {};
     }
   }
 
@@ -410,7 +374,6 @@ export class HmChannelConfig extends LitElement {
         /* best-effort */
       }
       this._sessionActive = false;
-      this._clearSessionTimer();
     }
     this.dispatchEvent(new CustomEvent("back", { bubbles: true, composed: true }));
   }
@@ -501,12 +464,14 @@ export class HmChannelConfig extends LitElement {
               <div class="action-bar-split action-bar-sticky">
                 <div class="action-bar-left">
                   <ha-icon-button
+                    data-action="undo"
                     @click=${this._handleUndo}
                     .disabled=${!this._canUndo || this._saving}
                     .label=${this._l("channel_config.undo")}
                     .path=${"M12.5,8C9.85,8 7.45,9 5.6,10.6L2,7V16H11L7.38,12.38C8.77,11.22 10.54,10.5 12.5,10.5C16.04,10.5 19.05,12.81 20.1,16L22.47,15.22C21.08,11.03 17.15,8 12.5,8Z"}
                   ></ha-icon-button>
                   <ha-icon-button
+                    data-action="redo"
                     @click=${this._handleRedo}
                     .disabled=${!this._canRedo || this._saving}
                     .label=${this._l("channel_config.redo")}
@@ -514,7 +479,12 @@ export class HmChannelConfig extends LitElement {
                   ></ha-icon-button>
                 </div>
                 <div class="action-bar-right">
-                  <ha-button outlined @click=${this._handleResetDefaults} .disabled=${this._saving}>
+                  <ha-button
+                    outlined
+                    data-action="reset-defaults"
+                    @click=${this._handleResetDefaults}
+                    .disabled=${this._saving}
+                  >
                     ${this._l("channel_config.reset_defaults")}
                   </ha-button>
                   <ha-button
@@ -526,6 +496,7 @@ export class HmChannelConfig extends LitElement {
                   </ha-button>
                   <ha-button
                     raised
+                    data-action="save"
                     @click=${this._handleSave}
                     .disabled=${!this._isDirty || this._saving}
                   >

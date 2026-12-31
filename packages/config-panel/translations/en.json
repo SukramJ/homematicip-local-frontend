@@ -103,7 +103,6 @@
     "validation_failed": "Validation failed. Please check the highlighted fields.",
     "undo": "Undo",
     "redo": "Redo",
-    "session_expiring": "Session expiring soon, refreshing automatically...",
     "expert_mode": "Expert mode",
     "expert_mode_hint": "Show advanced parameters"
   },

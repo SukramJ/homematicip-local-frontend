@@ -103,7 +103,6 @@
     "validation_failed": "Validierung fehlgeschlagen. Bitte die markierten Felder prüfen.",
     "undo": "Rückgängig",
     "redo": "Wiederherstellen",
-    "session_expiring": "Sitzung läuft bald ab, wird automatisch erneuert...",
     "expert_mode": "Expertenmodus",
     "expert_mode_hint": "Erweiterte Parameter anzeigen"
   },
