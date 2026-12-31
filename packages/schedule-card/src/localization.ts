@@ -412,13 +412,7 @@ export function getTranslations(language: string): Translations {
   return translations[lang] || translations.en;
 }
 
-export function formatString(template: string, params: Record<string, string>): string {
-  let result = template;
-  for (const [key, value] of Object.entries(params)) {
-    result = result.replace(`{${key}}`, value);
-  }
-  return result;
-}
+export { formatString } from "@hmip/schedule-core";
 
 export function getDomainLabel(
   domain: import("@hmip/schedule-core").ScheduleDomain | undefined,

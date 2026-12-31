@@ -29,6 +29,12 @@ describe("localize", () => {
     );
   });
 
+  it("inserts a value as it is, whatever characters it holds", () => {
+    expect(localize(createHass(), "device_links.subtitle", { device: "$& $$ {device}" })).toBe(
+      "Direct links for $& $$ {device}",
+    );
+  });
+
   it("leaves placeholders the caller did not supply untouched", () => {
     expect(localize(createHass(), "device_links.subtitle", {})).toBe("Direct links for {device}");
   });

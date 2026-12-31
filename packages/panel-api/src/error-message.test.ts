@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { asError, errorMessage } from "./error-message";
+import { asError, errorMessage, isUnauthorized } from "./error-message";
 
 describe("errorMessage", () => {
   it.each([
@@ -38,5 +38,18 @@ describe("asError", () => {
   it("passes an Error through", () => {
     const err = new Error("boom");
     expect(asError(err)).toBe(err);
+  });
+});
+
+describe("isUnauthorized", () => {
+  it.each([
+    [{ code: "unauthorized", message: "Insufficient permissions" }, true],
+    [{ code: "unauthorized", message: "Unauthorized" }, true],
+    [new Error("Unauthorized"), true],
+    [{ code: "not_found", message: "Config entry not found" }, false],
+    [new Error("boom"), false],
+    [undefined, false],
+  ])("reads %j as %s", (err, expected) => {
+    expect(isUnauthorized(err)).toBe(expected);
   });
 });

@@ -22,6 +22,16 @@ export function errorMessage(err: unknown): string {
 }
 
 /**
+ * Whether Home Assistant refused a call because the user lacks the right. The
+ * code decides: the message is free text ("Insufficient permissions").
+ */
+export function isUnauthorized(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  if ((err as { code?: unknown }).code === "unauthorized") return true;
+  return /unauthorized/i.test(errorMessage(err));
+}
+
+/**
  * `err` as an `Error`, for code outside this repository that reads `message`
  * off an `instanceof Error` only. The original stays reachable as `cause`.
  */

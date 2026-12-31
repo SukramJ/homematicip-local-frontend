@@ -124,7 +124,13 @@ export {
   isValidScheduleEntity,
 } from "./utils/device-helpers";
 
-export { downloadJson, readJsonFile } from "./utils/import-export";
+export {
+  downloadJson,
+  readJsonFile,
+  readImportFile,
+  ImportFileTooLargeError,
+  MAX_IMPORT_FILE_BYTES,
+} from "./utils/import-export";
 
 // --- Localization ---
 export type { ScheduleTranslations, SupportedLanguage } from "./localization/types";

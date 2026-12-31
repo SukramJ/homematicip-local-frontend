@@ -130,6 +130,12 @@ describe("localization", () => {
       ).toBe("Hello Alice, you are 30 years old");
     });
 
+    it("should insert a value as it is, whatever characters it holds", () => {
+      expect(formatString("Delete {name} ({id})?", { name: "$& $1 $$ {id}", id: 7 })).toBe(
+        "Delete $& $1 $$ {id} (7)?",
+      );
+    });
+
     it("should replace same placeholder only once", () => {
       expect(formatString("{name} loves {name}", { name: "Bob" })).toBe("Bob loves {name}");
     });

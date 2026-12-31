@@ -16,6 +16,12 @@ describe("getDeviceIconUrl", () => {
       "/api/homematicip_local/entry-1/device_icon/hmip-bsm.png",
     );
   });
+
+  it("keeps a file name with special characters inside its path segment", () => {
+    expect(getDeviceIconUrl("entry-1", "../a b?c#d.png")).toBe(
+      "/api/homematicip_local/entry-1/device_icon/..%2Fa%20b%3Fc%23d.png",
+    );
+  });
 });
 
 describe("listDevices", () => {

@@ -23,14 +23,16 @@ export function getTranslations(language: string): ScheduleTranslations {
 }
 
 /**
- * Replace template placeholders with parameter values.
+ * Fill the `{name}` placeholders of a template. Each name is filled once, and
+ * a value is inserted as it is: neither `$&` nor `{other}` in it means anything.
  */
 export function formatString(template: string, params: Record<string, string | number>): string {
-  let result = template;
-  for (const [key, value] of Object.entries(params)) {
-    result = result.replace(`{${key}}`, String(value));
-  }
-  return result;
+  const filled = new Set<string>();
+  return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
+    if (filled.has(name) || !Object.hasOwn(params, name)) return placeholder;
+    filled.add(name);
+    return String(params[name]);
+  });
 }
 
 /**

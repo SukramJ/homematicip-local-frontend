@@ -19,6 +19,25 @@ export function downloadJson(data: unknown, filename: string): void {
 }
 
 /**
+ * Largest file an import reads. An assumption, not a device limit: exported
+ * schedules and channel configurations are a few kilobytes long.
+ */
+export const MAX_IMPORT_FILE_BYTES = 1024 * 1024;
+
+export class ImportFileTooLargeError extends Error {
+  constructor() {
+    super(`The file is larger than ${MAX_IMPORT_FILE_BYTES} bytes`);
+    this.name = "ImportFileTooLargeError";
+  }
+}
+
+/** The text of a file picked for an import; rejects one above the limit unread. */
+export async function readImportFile(file: Pick<File, "size" | "text">): Promise<string> {
+  if (file.size > MAX_IMPORT_FILE_BYTES) throw new ImportFileTooLargeError();
+  return file.text();
+}
+
+/**
  * Read a JSON file selected by the user.
  */
 export function readJsonFile(): Promise<unknown> {
@@ -33,7 +52,7 @@ export function readJsonFile(): Promise<unknown> {
         return;
       }
       try {
-        const text = await file.text();
+        const text = await readImportFile(file);
         resolve(JSON.parse(text));
       } catch {
         reject(new Error("Invalid JSON file"));
