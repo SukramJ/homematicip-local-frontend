@@ -65,6 +65,7 @@ export interface Translations {
     failedToExport: string;
     failedToImport: string;
     invalidImportFile: string;
+    importFileTooLarge: string;
     invalidImportFormat: string;
     invalidImportData: string;
     insufficientPermissions: string;
@@ -145,6 +146,7 @@ const en: Translations = {
     failedToExport: "Failed to export schedule: {error}",
     failedToImport: "Failed to import schedule: {error}",
     invalidImportFile: "Invalid file format. Please select a JSON file.",
+    importFileTooLarge: "The file is too large for an import.",
     invalidImportFormat: "Invalid JSON format in file.",
     invalidImportData: "Invalid schedule data: {error}",
     insufficientPermissions: "You don't have permission to perform this action.",
@@ -241,6 +243,7 @@ const de: Translations = {
     failedToExport: "Fehler beim Exportieren des Zeitplans: {error}",
     failedToImport: "Fehler beim Importieren des Zeitplans: {error}",
     invalidImportFile: "Ungültiges Dateiformat. Bitte wählen Sie eine JSON-Datei.",
+    importFileTooLarge: "Die Datei ist für einen Import zu groß.",
     invalidImportFormat: "Ungültiges JSON-Format in der Datei.",
     invalidImportData: "Ungültige Zeitplandaten: {error}",
     insufficientPermissions: "Sie haben keine Berechtigung für diese Aktion.",

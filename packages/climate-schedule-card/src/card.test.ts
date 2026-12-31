@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   createHass,
   hassEntity,
   mount,
   optionsOf,
+  pickFile,
   query,
   queryOrThrow,
   settle,
@@ -259,6 +260,18 @@ describe("climate schedule card", () => {
       ]);
     });
 
+    it("names a missing right", async () => {
+      const hass = createHass({ states: addressable() });
+      hass.failWith(SET_WEEKDAY, { code: "unauthorized", message: "Insufficient permissions" });
+      const card = await mount<HomematicScheduleCard>(CARD);
+      card.setConfig({ entity: "climate.living" } as never);
+      await update(card, { hass: hass as never });
+
+      await save(card, [day("MONDAY", 23)]);
+
+      expect(textOf(card)).toContain("You don't have permission to perform this action.");
+    });
+
     it("stops at the first weekday the backend rejects", async () => {
       const hass = createHass({ states: addressable() });
       hass.failWith(SET_WEEKDAY, new Error("boom"));
@@ -270,5 +283,181 @@ describe("climate schedule card", () => {
 
       expect(hass.sentOf(SET_WEEKDAY)).toHaveLength(1);
     });
+  });
+
+  describe("the profile a card shows and writes", () => {
+    const SET_WEEKDAY = "homematicip_local/config/set_climate_schedule_weekday";
+    const SET_PROFILE = "homematicip_local/config/set_climate_active_profile";
+
+    const profileData = (temperature: number) =>
+      Object.fromEntries(
+        WEEKDAYS.map((weekday) => [
+          weekday,
+          {
+            base_temperature: 17,
+            periods: [{ starttime: "06:00", endtime: "09:00", temperature }],
+          },
+        ]),
+      );
+
+    /** The device runs `device`, the attributes carry the data of `shown`. */
+    const states = (shown: "P1" | "P2", device = 1) =>
+      statesOf(
+        thermostat("climate.living", {
+          address: "VCU0000001:1",
+          config_entry_id: "entry-1",
+          active_profile: undefined,
+          current_schedule_profile: shown,
+          device_active_profile_index: device,
+          schedule_data: profileData(shown === "P1" ? 21 : 25),
+        }),
+      );
+
+    const cardOn = async (
+      hass: ReturnType<typeof createHass>,
+      config: Record<string, unknown> = {},
+    ) => {
+      const card = await mount<HomematicScheduleCard>(CARD);
+      card.setConfig({ entity: "climate.living", ...config } as never);
+      await update(card, { hass: hass as never });
+      return card;
+    };
+
+    const openEditor = async (card: HomematicScheduleCard) => {
+      queryOrThrow(card, "hmip-schedule-grid").dispatchEvent(
+        new CustomEvent("weekday-click", { detail: { weekday: "MONDAY" } }),
+      );
+      await settle(card);
+      return queryOrThrow<HTMLElement & { scheduleData: unknown; open: boolean }>(
+        card,
+        "hmip-schedule-editor",
+      );
+    };
+
+    const days = (...weekdays: string[]) => ({
+      days: weekdays.map((weekday) => ({
+        weekday,
+        blocks: parseSimpleWeekdaySchedule({
+          base_temperature: 17,
+          periods: [{ starttime: "06:00", endtime: "09:00", temperature: 23 }],
+        }).blocks,
+        baseTemperature: 17,
+      })),
+    });
+
+    /** Answers the weekday writes; the first one arrives together with `next`. */
+    const switchDuringFirstWrite = (
+      hass: ReturnType<typeof createHass>,
+      card: () => HomematicScheduleCard,
+      next: ReturnType<typeof states>,
+    ) => {
+      let first = true;
+      hass.respond(SET_WEEKDAY, () => {
+        if (first) {
+          first = false;
+          card().hass = { ...hass, states: next } as never;
+          return card().updateComplete.then(() => ({ success: true }));
+        }
+        return { success: true };
+      });
+    };
+
+    it("is the one the schedule data belongs to, not the device's", async () => {
+      const hass = createHass({ states: states("P2"), ws: { [SET_WEEKDAY]: { success: true } } });
+      const card = await cardOn(hass);
+
+      expect(
+        queryOrThrow<HTMLElement & { value: string }>(card, "ha-select.profile-selector").value,
+      ).toBe("P2");
+      const editor = await openEditor(card);
+      editor.dispatchEvent(new CustomEvent("save-schedule", { detail: days("MONDAY") }));
+      await settle(card);
+
+      expect(hass.lastSent(SET_WEEKDAY).profile).toBe("P2");
+    });
+
+    it("asks once for the configured profile and shows it when it arrives", async () => {
+      const hass = createHass({ states: states("P1"), ws: { [SET_PROFILE]: { success: true } } });
+      const card = await cardOn(hass, { profile: "P2" });
+      const selector = () =>
+        queryOrThrow<HTMLElement & { value: string }>(card, "ha-select.profile-selector");
+
+      expect(selector().value).toBe("P1");
+      expect(hass.lastSent(SET_PROFILE).profile).toBe("P2");
+
+      await update(card, { hass: { ...hass, states: states("P1") } as never });
+      expect(hass.sentOf(SET_PROFILE)).toHaveLength(1);
+
+      await update(card, { hass: { ...hass, states: states("P2") } as never });
+      expect(selector().value).toBe("P2");
+    });
+
+    it("cannot be edited while the entity does not name it", async () => {
+      const unnamed = states("P1");
+      unnamed["climate.living"].attributes.current_schedule_profile = undefined;
+      const card = await cardOn(createHass({ states: unnamed }));
+
+      expect(
+        queryOrThrow<HTMLElement & { editable: boolean }>(card, "hmip-schedule-grid").editable,
+      ).toBe(false);
+    });
+
+    it("stays the same for every day of a save", async () => {
+      const hass = createHass({ states: states("P1") });
+      const card = await cardOn(hass);
+      switchDuringFirstWrite(hass, () => card, states("P2", 2));
+      const editor = await openEditor(card);
+
+      editor.dispatchEvent(new CustomEvent("save-schedule", { detail: days("MONDAY", "FRIDAY") }));
+      await vi.waitFor(() => expect(hass.sentOf(SET_WEEKDAY)).toHaveLength(2));
+
+      expect(hass.sentOf(SET_WEEKDAY).map((message) => message.profile)).toEqual(["P1", "P1"]);
+    });
+
+    it("stays with an open editor while the card moves on", async () => {
+      const hass = createHass({ states: states("P1"), ws: { [SET_WEEKDAY]: { success: true } } });
+      const card = await cardOn(hass);
+      const editor = await openEditor(card);
+
+      await update(card, { hass: { ...hass, states: states("P2") } as never });
+      expect(editor.scheduleData).toEqual(profileData(21));
+
+      editor.dispatchEvent(new CustomEvent("save-schedule", { detail: days("MONDAY") }));
+      await settle(card);
+      expect(hass.lastSent(SET_WEEKDAY).profile).toBe("P1");
+    });
+
+    it("stays the same for every day of an import", async () => {
+      const hass = createHass({ states: states("P1") });
+      const card = await cardOn(hass);
+      switchDuringFirstWrite(hass, () => card, states("P2", 2));
+
+      await importFile(card, JSON.stringify(profileData(23)));
+      await vi.waitFor(() => expect(hass.sentOf(SET_WEEKDAY)).toHaveLength(7));
+
+      expect(new Set(hass.sentOf(SET_WEEKDAY).map((message) => message.profile))).toEqual(
+        new Set(["P1"]),
+      );
+    });
+
+    it("refuses an import file that is too large", async () => {
+      const hass = createHass({ states: states("P1") });
+      const card = await cardOn(hass);
+
+      await importFile(card, " ".repeat(1024 * 1024 + 1));
+
+      expect(textOf(card)).toContain("The file is too large");
+      expect(hass.sentOf(SET_WEEKDAY)).toHaveLength(0);
+    });
+
+    /** Press the import button and pick a file with `content`. */
+    async function importFile(card: HomematicScheduleCard, content: string): Promise<void> {
+      await pickFile(
+        () =>
+          query(card, 'ha-icon-button[data-action="import"]')!.dispatchEvent(new Event("click")),
+        content,
+      );
+      await settle(card);
+    }
   });
 });
