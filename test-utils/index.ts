@@ -12,3 +12,4 @@ export * from "./dom";
 export * from "./fixtures";
 export * from "./ha-stubs";
 export * from "./hass";
+export * from "./dialog";
