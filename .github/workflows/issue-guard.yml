@@ -14,6 +14,6 @@ permissions:
 
 jobs:
   guard:
-    uses: SukramJ/.github/.github/workflows/issue-guard.yml@main
+    uses: SukramJ/.github/.github/workflows/issue-guard.yml@main # zizmor: ignore[unpinned-uses] -- the owner's repository, main is protected
     with:
       auto_close: ${{ vars.AUTO_CLOSE_INVALID_TEMPLATE || 'true' }}

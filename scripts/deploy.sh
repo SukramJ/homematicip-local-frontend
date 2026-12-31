@@ -54,10 +54,27 @@ if [ ! -d "$STANDALONE" ]; then
   exit 1
 fi
 
+# The integration records which commit its bundles come from, so a bundle with
+# uncommitted changes is not deployed.
+if [ -n "$(git status --porcelain -- packages package.json package-lock.json)" ]; then
+  echo "Uncommitted changes under packages/ or in package*.json."
+  echo "Commit them and build again."
+  exit 1
+fi
+
 # Copy built artifact
 if [ -n "$DEPLOY_SUBDIR" ]; then
   cp "$DIST" "$STANDALONE/$DEPLOY_SUBDIR/$FILENAME"
   echo "Deployed $FILENAME → $STANDALONE/$DEPLOY_SUBDIR/"
+  node -e '
+    const fs = require("fs");
+    const crypto = require("crypto");
+    const [record, artifact, filename, commit] = process.argv.slice(1);
+    const sources = fs.existsSync(record) ? JSON.parse(fs.readFileSync(record, "utf8")) : {};
+    const sha256 = crypto.createHash("sha256").update(fs.readFileSync(artifact)).digest("hex");
+    sources[filename] = { commit, sha256 };
+    fs.writeFileSync(record, JSON.stringify(sources, null, 2) + "\n");
+  ' "$STANDALONE/$DEPLOY_SUBDIR/sources.json" "$DIST" "$FILENAME" "$(git rev-parse HEAD)"
 else
   cp "$DIST" "$STANDALONE/$FILENAME"
   echo "Deployed $FILENAME → $STANDALONE/"
