@@ -27,12 +27,17 @@ export interface StatusCardTranslations {
   alarms: string;
   serviceMessages: string;
   acknowledge: string;
+  confirmAcknowledge: string;
+  acknowledgeFailed: string;
+  acknowledgeNotPermitted: string;
   noMessages: string;
   noAlarms: string;
 
   // Common
   loading: string;
   error: string;
+  lastUpdate: string;
+  readNotPermitted: string;
   refresh: string;
 }
 
@@ -63,11 +68,16 @@ const translations: Record<string, StatusCardTranslations> = {
     alarms: "Alarms",
     serviceMessages: "Service",
     acknowledge: "Acknowledge",
+    confirmAcknowledge: "Acknowledge this message? {device}: {message}",
+    acknowledgeFailed: "Failed to acknowledge: {error}",
+    acknowledgeNotPermitted: "You don't have permission to acknowledge messages.",
     noMessages: "No service messages",
     noAlarms: "No alarms",
 
     loading: "Loading...",
     error: "Error loading data",
+    lastUpdate: "Last update: {time}",
+    readNotPermitted: "You don't have permission to read this data.",
     refresh: "Refresh",
   },
   de: {
@@ -96,11 +106,16 @@ const translations: Record<string, StatusCardTranslations> = {
     alarms: "Alarme",
     serviceMessages: "Service",
     acknowledge: "Quittieren",
+    confirmAcknowledge: "Diese Meldung quittieren? {device}: {message}",
+    acknowledgeFailed: "Fehler beim Quittieren: {error}",
+    acknowledgeNotPermitted: "Sie haben keine Berechtigung, Meldungen zu quittieren.",
     noMessages: "Keine Servicemeldungen",
     noAlarms: "Keine Alarme",
 
     loading: "Laden...",
     error: "Fehler beim Laden",
+    lastUpdate: "Letzte Aktualisierung: {time}",
+    readNotPermitted: "Sie haben keine Berechtigung, diese Daten zu lesen.",
     refresh: "Aktualisieren",
   },
 };

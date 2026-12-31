@@ -2,14 +2,14 @@ import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { HomeAssistant, ServiceMessage, AlarmMessage } from "@hmip/panel-api";
 import {
-  errorMessage,
   getServiceMessages,
   getAlarmMessages,
   acknowledgeServiceMessage,
   acknowledgeAlarmMessage,
 } from "@hmip/panel-api";
+import { acknowledgeErrorText, pollDelay, pollErrorText, renderPollError } from "../poll-status";
 import { cardStyles } from "../styles";
-import { getStatusTranslations, type StatusCardTranslations } from "../localization";
+import { formatString, getStatusTranslations, type StatusCardTranslations } from "../localization";
 
 export interface MessagesCardConfig {
   entry_id: string;
@@ -31,7 +31,12 @@ export class HomematicipMessagesCard extends LitElement {
   @state() private _serviceMessages: ServiceMessage[] = [];
   @state() private _alarmMessages: AlarmMessage[] = [];
   @state() private _loading = true;
-  @state() private _error = "";
+  /** What the last poll was rejected with; undefined after a good one. */
+  @state() private _failure?: unknown;
+  /** When the data shown was read. */
+  @state() private _lastUpdate?: Date;
+
+  @state() private _acknowledgeError = "";
 
   private _pollTimer?: ReturnType<typeof setTimeout>;
   private _t!: StatusCardTranslations;
@@ -66,8 +71,12 @@ export class HomematicipMessagesCard extends LitElement {
 
   private _startPolling(): void {
     this._stopPolling();
-    const interval = (this._config?.poll_interval ?? 30) * 1000;
-    this._pollTimer = setTimeout(() => this._fetchData(), interval);
+    // Removed while a call was under way: connecting again starts the polling.
+    if (!this.isConnected) return;
+    this._pollTimer = setTimeout(
+      () => this._fetchData(),
+      pollDelay(this._config?.poll_interval, 30),
+    );
   }
 
   private _stopPolling(): void {
@@ -103,9 +112,10 @@ export class HomematicipMessagesCard extends LitElement {
       }
 
       await Promise.all(promises);
-      this._error = "";
+      this._failure = undefined;
+      this._lastUpdate = new Date();
     } catch (err) {
-      this._error = errorMessage(err);
+      this._failure = err ?? "failed";
     } finally {
       this._loading = false;
     }
@@ -113,23 +123,34 @@ export class HomematicipMessagesCard extends LitElement {
     this._startPolling();
   }
 
-  private async _acknowledgeService(msgId: string): Promise<void> {
-    if (!this.hass || !this._config) return;
+  private _confirmAcknowledge(message: ServiceMessage | AlarmMessage): boolean {
+    return confirm(
+      formatString(this._t.confirmAcknowledge, {
+        device: message.device_name || message.name,
+        message: message.display_name,
+      }),
+    );
+  }
+
+  private async _acknowledgeService(message: ServiceMessage): Promise<void> {
+    if (!this.hass || !this._config || !this._confirmAcknowledge(message)) return;
+    this._acknowledgeError = "";
     try {
-      await acknowledgeServiceMessage(this.hass, this._config.entry_id, msgId);
-      this._serviceMessages = this._serviceMessages.filter((m) => m.msg_id !== msgId);
-    } catch {
-      // Silently fail, next poll will refresh
+      await acknowledgeServiceMessage(this.hass, this._config.entry_id, message.msg_id);
+      this._serviceMessages = this._serviceMessages.filter((m) => m.msg_id !== message.msg_id);
+    } catch (err) {
+      this._acknowledgeError = acknowledgeErrorText(err, this._t);
     }
   }
 
-  private async _acknowledgeAlarm(alarmId: string): Promise<void> {
-    if (!this.hass || !this._config) return;
+  private async _acknowledgeAlarm(alarm: AlarmMessage): Promise<void> {
+    if (!this.hass || !this._config || !this._confirmAcknowledge(alarm)) return;
+    this._acknowledgeError = "";
     try {
-      await acknowledgeAlarmMessage(this.hass, this._config.entry_id, alarmId);
-      this._alarmMessages = this._alarmMessages.filter((a) => a.alarm_id !== alarmId);
-    } catch {
-      // Silently fail, next poll will refresh
+      await acknowledgeAlarmMessage(this.hass, this._config.entry_id, alarm.alarm_id);
+      this._alarmMessages = this._alarmMessages.filter((a) => a.alarm_id !== alarm.alarm_id);
+    } catch (err) {
+      this._acknowledgeError = acknowledgeErrorText(err, this._t);
     }
   }
 
@@ -147,11 +168,16 @@ export class HomematicipMessagesCard extends LitElement {
       `;
     }
 
-    if (this._error && this._serviceMessages.length === 0 && this._alarmMessages.length === 0) {
+    if (
+      this._failure !== undefined &&
+      !this._lastUpdate &&
+      this._serviceMessages.length === 0 &&
+      this._alarmMessages.length === 0
+    ) {
       return html`
         <ha-card>
           <div class="card-header">${title}</div>
-          <div class="error-msg">${this._t.error}</div>
+          <div class="error-msg">${pollErrorText(this._failure, this._t)}</div>
         </ha-card>
       `;
     }
@@ -167,13 +193,24 @@ export class HomematicipMessagesCard extends LitElement {
             ${alarmCount > 0 ? html`<span class="badge error">${alarmCount}</span>` : nothing}
             ${serviceCount > 0 ? html`<span class="badge warning">${serviceCount}</span>` : nothing}
             ${
-              alarmCount === 0 && serviceCount === 0
+              alarmCount === 0 && serviceCount === 0 && this._failure === undefined
                 ? html`<span class="badge ok">OK</span>`
                 : nothing
             }
           </div>
         </div>
         <div class="card-content">
+          ${renderPollError(
+            this._failure,
+            this._lastUpdate,
+            this._t,
+            this.hass?.config.language || "en",
+          )}
+          ${
+            this._acknowledgeError
+              ? html`<div class="error-msg" role="alert">${this._acknowledgeError}</div>`
+              : nothing
+          }
           ${this._renderAlarms()} ${this._renderServiceMessages()}
           ${
             alarmCount === 0 && serviceCount === 0
@@ -211,7 +248,7 @@ export class HomematicipMessagesCard extends LitElement {
               <div class="item-action">
                 <ha-icon-button
                   .label=${this._t.acknowledge}
-                  @click=${() => this._acknowledgeAlarm(alarm.alarm_id)}
+                  @click=${() => this._acknowledgeAlarm(alarm)}
                 >
                   <ha-icon .icon=${"mdi:check"}></ha-icon>
                 </ha-icon-button>
@@ -250,7 +287,7 @@ export class HomematicipMessagesCard extends LitElement {
                       <div class="item-action">
                         <ha-icon-button
                           .label=${this._t.acknowledge}
-                          @click=${() => this._acknowledgeService(msg.msg_id)}
+                          @click=${() => this._acknowledgeService(msg)}
                         >
                           <ha-icon .icon=${"mdi:check"}></ha-icon>
                         </ha-icon-button>

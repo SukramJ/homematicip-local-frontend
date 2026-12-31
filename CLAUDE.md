@@ -121,6 +121,8 @@ homematicip-local-frontend/
 │   ├── hass.ts                             # createHass, hassEntity, statesOf
 │   ├── dom.ts                              # mount, query helpers, textOf, eventSpy
 │   ├── ha-stubs.ts                         # Stand-ins for HA's ha-* elements
+│   ├── dialog.ts                           # Answer the panel's <dialog>
+│   ├── file.ts                             # Answer a file picker
 │   └── fixtures.ts                         # Typed backend payload builders
 ├── tsconfig.base.json                      # Shared TypeScript base config
 ├── tsconfig.test.json                      # Type-checks test-utils and the *.test.ts files
@@ -493,6 +495,8 @@ release scripts.
 | `dom.ts`      | `mount()`, `update()`, `click()`, `query*()`, `deepQuery*()`, `textOf()`, `eventSpy()`  |
 | `ha-stubs.ts` | `registerHaStubs()`, `selectOption()`, `setChecked()`, `setValue()`, `optionsOf()`      |
 | `fixtures.ts` | `deviceInfo()`, `channelInfo()`, `formSchema()`, `formParameter()`, `userPermissions()` |
+| `dialog.ts`   | `installDialogStub()`, `openDialog()`, `answerDialog()` for the panel's `<dialog>`       |
+| `file.ts`     | `pickFile()` answers the file picker an import opens                                    |
 | `setup.ts`    | jsdom polyfills, HA stub registration, per-test DOM cleanup (loaded automatically)      |
 
 **`createHass()` is the whole seam.** Every API call in every package goes

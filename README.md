@@ -47,7 +47,7 @@ entities:
 | `entity`                | string            | —              | Single climate entity (legacy)           |
 | `entities`              | string[] or array | —              | List of climate entities                 |
 | `name`                  | string            | Entity name    | Custom card title                        |
-| `profile`               | string            | Active profile | Force specific profile                   |
+| `profile`               | string            | Active profile | Profile to show when the card opens      |
 | `show_profile_selector` | boolean           | `true`         | Show profile dropdown                    |
 | `editable`              | boolean           | `true`         | Enable editing                           |
 | `show_temperature`      | boolean           | `true`         | Show temperature values on blocks        |

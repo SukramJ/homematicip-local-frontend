@@ -7,7 +7,6 @@ import type {
   IncidentsResult,
 } from "@hmip/panel-api";
 import {
-  errorMessage,
   getSystemHealth,
   getDeviceStatistics,
   getIncidents,
@@ -16,6 +15,7 @@ import {
   dcLevelClass,
   csLevelClass,
 } from "@hmip/panel-api";
+import { pollDelay, pollErrorText, renderPollError } from "../poll-status";
 import { cardStyles } from "../styles";
 import { getStatusTranslations, type StatusCardTranslations } from "../localization";
 
@@ -42,7 +42,10 @@ export class HomematicipSystemHealthCard extends LitElement {
   @state() private _incidents?: IncidentsResult;
   @state() private _entryEntityIds?: Set<string>;
   @state() private _loading = true;
-  @state() private _error = "";
+  /** What the last poll was rejected with; undefined after a good one. */
+  @state() private _failure?: unknown;
+  /** When the data shown was read. */
+  @state() private _lastUpdate?: Date;
 
   private _pollTimer?: ReturnType<typeof setTimeout>;
   private _t!: StatusCardTranslations;
@@ -75,6 +78,8 @@ export class HomematicipSystemHealthCard extends LitElement {
 
   private _startPolling(interval: number): void {
     this._stopPolling();
+    // Removed while a call was under way: connecting again starts the polling.
+    if (!this.isConnected) return;
     this._pollTimer = setTimeout(() => this._fetchData(), interval);
   }
 
@@ -109,15 +114,16 @@ export class HomematicipSystemHealthCard extends LitElement {
         await this._loadEntryEntityIds();
       }
 
-      this._error = "";
+      this._failure = undefined;
+      this._lastUpdate = new Date();
     } catch (err) {
-      this._error = errorMessage(err);
+      this._failure = err ?? "failed";
     } finally {
       this._loading = false;
     }
 
     const isStable = this._health?.central_state?.toLowerCase() === "running";
-    const baseInterval = (this._config.poll_interval ?? 30) * 1000;
+    const baseInterval = pollDelay(this._config.poll_interval, 30);
     this._startPolling(isStable ? Math.max(baseInterval, SLOW_POLL) : FAST_POLL);
   }
 
@@ -135,11 +141,11 @@ export class HomematicipSystemHealthCard extends LitElement {
       `;
     }
 
-    if (this._error && !this._health) {
+    if (this._failure !== undefined && !this._health) {
       return html`
         <ha-card>
           <div class="card-header">${title}</div>
-          <div class="error-msg">${this._t.error}</div>
+          <div class="error-msg">${pollErrorText(this._failure, this._t)}</div>
         </ha-card>
       `;
     }
@@ -151,6 +157,12 @@ export class HomematicipSystemHealthCard extends LitElement {
           <div class="badges">${this._renderStatusBadge()}</div>
         </div>
         <div class="card-content">
+          ${renderPollError(
+            this._failure,
+            this._lastUpdate,
+            this._t,
+            this.hass?.config.language || "en",
+          )}
           ${this._renderStats()} ${this._renderRadioLevels()} ${this._renderIncidents()}
         </div>
       </ha-card>
@@ -162,7 +174,8 @@ export class HomematicipSystemHealthCard extends LitElement {
     const state = this._health.central_state;
     const isRunning = state?.toLowerCase() === "running";
     const score = Math.round(this._health.overall_health_score * 100);
-    return html` <span class="badge ${isRunning ? "ok" : "error"}">${score}%</span> `;
+    const level = !isRunning ? "error" : this._failure === undefined ? "ok" : "warning";
+    return html` <span class="badge ${level}">${score}%</span> `;
   }
 
   private _renderStats() {
