@@ -17,9 +17,14 @@ import {
   getDeviceAddress,
   isValidScheduleEntity,
   scheduleToBackend,
+  describeLockEntries,
+  isScheduleEntries,
+  readImportFile,
+  ImportFileTooLargeError,
 } from "@hmip/schedule-core";
 import {
   errorMessage,
+  isUnauthorized,
   setDeviceSchedule,
   setScheduleEnabled,
   reloadDeviceConfig,
@@ -351,8 +356,7 @@ export class HomematicScheduleCard extends LitElement {
       await setScheduleEnabled(this.hass, configEntryId, deviceAddress, newEnabled, channelKey);
       this._scheduleEnabled = { ...this._scheduleEnabled, [channelKey]: newEnabled };
     } catch (error) {
-      const message = errorMessage(error);
-      if (message.includes("unauthorized") || message.includes("Unauthorized")) {
+      if (isUnauthorized(error)) {
         this._showAlert(this._translations.errors.insufficientPermissions);
       } else {
         this._showAlert(this._translations.ui.weeklyProgramEnableFailed);
@@ -384,13 +388,12 @@ export class HomematicScheduleCard extends LitElement {
         this._scheduleReloadDeviceConfig(entityId);
       }
     } catch (error) {
-      const message = errorMessage(error);
-      if (message.includes("unauthorized") || message.includes("Unauthorized")) {
+      if (isUnauthorized(error)) {
         this._showAlert(this._translations.errors.insufficientPermissions);
       } else {
         this._showAlert(
           formatString(this._translations.errors.failedToSaveSchedule, {
-            error: message,
+            error: errorMessage(error),
           }),
         );
       }
@@ -450,6 +453,58 @@ export class HomematicScheduleCard extends LitElement {
     }
   }
 
+  /** What an import is about to do: the device, the entries, and what they do to a lock. */
+  private _importQuestion(schedule: SimpleSchedule, sourceDomain: unknown): string {
+    const { ui, conditions, domains } = this._translations;
+    const domainLabel = (domain: unknown): string =>
+      (domains as Record<string, string>)[String(domain)] ?? String(domain);
+    const paragraphs: string[] = [];
+
+    if (sourceDomain && sourceDomain !== this._domain) {
+      paragraphs.push(
+        formatString(ui.importDomainMismatch, {
+          source: domainLabel(sourceDomain),
+          target: domainLabel(this._domain ?? "-"),
+        }),
+      );
+    }
+    paragraphs.push(
+      formatString(ui.confirmImport, {
+        device: this._getEntityName(this._activeEntityId!),
+        count: Object.keys(schedule).length,
+      }),
+    );
+    const lockEntries = describeLockEntries(schedule, {
+      weekdays: this._weekdayShortLabels(),
+      conditions,
+      lockActions: {
+        lock_autorelock_end: ui.lockActionLockAutorelockEnd,
+        lock_autorelock_start: ui.lockActionLockAutorelockStart,
+        unlock_autorelock_end: ui.lockActionUnlockAutorelockEnd,
+        autorelock_end: ui.lockActionAutorelockEnd,
+      },
+      permissions: { granted: ui.permissionGranted, not_granted: ui.permissionNotGranted },
+      permission: ui.lockPermission,
+    });
+    if (lockEntries.length > 0) {
+      paragraphs.push([ui.importLockEntries, ...lockEntries].join("\n"));
+    }
+    return paragraphs.join("\n\n");
+  }
+
+  private _weekdayShortLabels(): Record<Weekday, string> {
+    const { short } = this._translations.weekdays;
+    return {
+      MONDAY: short.monday,
+      TUESDAY: short.tuesday,
+      WEDNESDAY: short.wednesday,
+      THURSDAY: short.thursday,
+      FRIDAY: short.friday,
+      SATURDAY: short.saturday,
+      SUNDAY: short.sunday,
+    };
+  }
+
   private _importSchedule(): void {
     if (!this._isEditable) return;
     const input = document.createElement("input");
@@ -460,24 +515,24 @@ export class HomematicScheduleCard extends LitElement {
       if (!file) return;
 
       try {
-        const text = await file.text();
-        const data = JSON.parse(text);
+        const data: unknown = JSON.parse(await readImportFile(file));
+        const { schedule, schedule_domain: sourceDomain } = (data ?? {}) as Record<string, unknown>;
 
-        if (!data.schedule || typeof data.schedule !== "object") {
-          throw new Error(this._translations.errors.invalidImportData);
-        }
-
-        if (data.schedule_domain && data.schedule_domain !== this._domain) {
-          const proceed = confirm(
-            `Warning: The imported schedule is for a ${data.schedule_domain} device, but the current entity is a ${this._domain} device. Continue anyway?`,
+        if (!isScheduleEntries(schedule)) {
+          this._showAlert(
+            formatString(this._translations.errors.invalidImportData, { error: file.name }),
           );
-          if (!proceed) return;
+          return;
         }
 
-        await this._saveSchedule(data.schedule as SimpleSchedule);
+        if (!this._activeEntityId || !confirm(this._importQuestion(schedule, sourceDomain))) return;
+
+        await this._saveSchedule(schedule);
       } catch (error) {
         if (error instanceof SyntaxError) {
           this._showAlert(this._translations.errors.invalidImportFormat);
+        } else if (error instanceof ImportFileTooLargeError) {
+          this._showAlert(this._translations.errors.importFileTooLarge);
         } else {
           this._showAlert(
             formatString(this._translations.errors.failedToImport, {
@@ -530,15 +585,7 @@ export class HomematicScheduleCard extends LitElement {
   private _buildListTranslations(): DeviceListTranslations {
     const t = this._translations;
     return {
-      weekdayShortLabels: {
-        MONDAY: t.weekdays.short.monday,
-        TUESDAY: t.weekdays.short.tuesday,
-        WEDNESDAY: t.weekdays.short.wednesday,
-        THURSDAY: t.weekdays.short.thursday,
-        FRIDAY: t.weekdays.short.friday,
-        SATURDAY: t.weekdays.short.saturday,
-        SUNDAY: t.weekdays.short.sunday,
-      } as Record<Weekday, string>,
+      weekdayShortLabels: this._weekdayShortLabels(),
       condition: t.ui.condition,
       time: t.ui.time,
       weekdays: t.ui.weekdays,
@@ -575,15 +622,7 @@ export class HomematicScheduleCard extends LitElement {
   private _buildEditorTranslations(): DeviceEditorTranslations {
     const t = this._translations;
     return {
-      weekdayShortLabels: {
-        MONDAY: t.weekdays.short.monday,
-        TUESDAY: t.weekdays.short.tuesday,
-        WEDNESDAY: t.weekdays.short.wednesday,
-        THURSDAY: t.weekdays.short.thursday,
-        FRIDAY: t.weekdays.short.friday,
-        SATURDAY: t.weekdays.short.saturday,
-        SUNDAY: t.weekdays.short.sunday,
-      } as Record<Weekday, string>,
+      weekdayShortLabels: this._weekdayShortLabels(),
       addEvent: t.ui.addEvent,
       editEvent: t.ui.editEvent,
       cancel: t.ui.cancel,
@@ -673,6 +712,7 @@ export class HomematicScheduleCard extends LitElement {
                   this._isEditable
                     ? html`<ha-icon-button
                         .path=${"M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z"}
+                        data-action="import"
                         @click=${this._importSchedule}
                         .label=${this._translations.ui.importTooltip}
                       ></ha-icon-button>`

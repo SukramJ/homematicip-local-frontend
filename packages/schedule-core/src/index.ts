@@ -142,3 +142,6 @@ export {
   WebSocketClimateScheduleAdapter,
   WebSocketDeviceScheduleAdapter,
 } from "./adapters/websocket-adapter";
+
+export { describeLockEntries, isScheduleEntries } from "./utils/import-summary";
+export type { LockEntryLabels } from "./utils/import-summary";
