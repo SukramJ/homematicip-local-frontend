@@ -1,7 +1,8 @@
 import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import type { HomeAssistant, DeviceInfo } from "@hmip/panel-api";
-import { errorMessage, listDevices } from "@hmip/panel-api";
+import { listDevices } from "@hmip/panel-api";
+import { pollDelay, pollErrorText, renderPollError } from "../poll-status";
 import { cardStyles } from "../styles";
 import { getStatusTranslations, type StatusCardTranslations } from "../localization";
 
@@ -33,7 +34,10 @@ export class HomematicipDeviceStatusCard extends LitElement {
   @state() private _totalDevices = 0;
   @state() private _problemCount = 0;
   @state() private _loading = true;
-  @state() private _error = "";
+  /** What the last poll was rejected with; undefined after a good one. */
+  @state() private _failure?: unknown;
+  /** When the data shown was read. */
+  @state() private _lastUpdate?: Date;
 
   private _pollTimer?: ReturnType<typeof setTimeout>;
   private _t!: StatusCardTranslations;
@@ -66,8 +70,12 @@ export class HomematicipDeviceStatusCard extends LitElement {
 
   private _startPolling(): void {
     this._stopPolling();
-    const interval = (this._config?.poll_interval ?? 60) * 1000;
-    this._pollTimer = setTimeout(() => this._fetchData(), interval);
+    // Removed while a call was under way: connecting again starts the polling.
+    if (!this.isConnected) return;
+    this._pollTimer = setTimeout(
+      () => this._fetchData(),
+      pollDelay(this._config?.poll_interval, 60),
+    );
   }
 
   private _stopPolling(): void {
@@ -91,11 +99,14 @@ export class HomematicipDeviceStatusCard extends LitElement {
       }
 
       this._totalDevices = devices.length;
-      this._devices = this._filterDevices(devices);
-      this._problemCount = this._devices.filter((d) => d.severity !== "ok").length;
-      this._error = "";
+      const rows = this._filterDevices(devices);
+      this._problemCount = rows.filter((d) => d.severity !== "ok").length;
+      const max = this._config.max_devices ?? 10;
+      this._devices = max > 0 ? rows.slice(0, max) : rows;
+      this._failure = undefined;
+      this._lastUpdate = new Date();
     } catch (err) {
-      this._error = errorMessage(err);
+      this._failure = err ?? "failed";
     } finally {
       this._loading = false;
     }
@@ -144,8 +155,7 @@ export class HomematicipDeviceStatusCard extends LitElement {
       return a.device.name.localeCompare(b.device.name);
     });
 
-    const max = this._config?.max_devices ?? 10;
-    return max > 0 ? rows.slice(0, max) : rows;
+    return rows;
   }
 
   protected render() {
@@ -162,11 +172,11 @@ export class HomematicipDeviceStatusCard extends LitElement {
       `;
     }
 
-    if (this._error && this._totalDevices === 0) {
+    if (this._failure !== undefined && !this._lastUpdate) {
       return html`
         <ha-card>
           <div class="card-header">${title}</div>
-          <div class="error-msg">${this._t.error}</div>
+          <div class="error-msg">${pollErrorText(this._failure, this._t)}</div>
         </ha-card>
       `;
     }
@@ -178,10 +188,18 @@ export class HomematicipDeviceStatusCard extends LitElement {
           <div class="badges">
             ${this._problemCount > 0
               ? html`<span class="badge error">${this._problemCount} ${this._t.problems}</span>`
-              : html`<span class="badge ok">OK</span>`}
+              : this._failure === undefined
+                ? html`<span class="badge ok">OK</span>`
+                : nothing}
           </div>
         </div>
         <div class="card-content">
+          ${renderPollError(
+            this._failure,
+            this._lastUpdate,
+            this._t,
+            this.hass?.config.language || "en",
+          )}
           ${this._devices.length > 0 ? this._renderDevices() : this._renderAllOk()}
         </div>
       </ha-card>

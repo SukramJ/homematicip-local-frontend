@@ -14,6 +14,7 @@ import "./components/breadcrumb";
 import { localize } from "./localize";
 import { getUserPermissions } from "./api";
 import { showToast } from "./ha-helpers";
+import { confirmLeave } from "./unsaved-guard";
 import { resolveLoomRoute } from "./loom-routes";
 import { loomEditorShowsLinkPages } from "./views/loom-device-editor";
 import { BACKEND_LOOM, getLoomEditorManifest } from "@hmip/panel-api";
@@ -132,6 +133,7 @@ export class HomematicConfigPanel extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this._path = window.location.pathname;
     this._resolveEntryId().then(() => {
       this._loadPermissions();
       this._parseUrlHash();
@@ -144,8 +146,30 @@ export class HomematicConfigPanel extends LitElement {
     window.removeEventListener("popstate", this._onPopState);
   }
 
-  private _onPopState = (): void => {
-    this._parseUrlHash();
+  private _confirmingLeave = false;
+  /** The path Home Assistant serves the panel at. */
+  private _path = "";
+
+  private _onPopState = async (): Promise<void> => {
+    // On another path Home Assistant takes the panel down, and an address
+    // without a hash names no view: both leave the current one as it is.
+    if (window.location.pathname !== this._path || !window.location.hash) return;
+    // The open question covers every further step back.
+    if (this._confirmingLeave) return;
+    this._confirmingLeave = true;
+    let leave: boolean;
+    try {
+      leave = await confirmLeave();
+    } finally {
+      this._confirmingLeave = false;
+    }
+    if (!this.isConnected) return;
+    if (leave) {
+      this._parseUrlHash();
+    } else {
+      // The browser has moved on already: name the view that stays.
+      this._updateUrlHash();
+    }
   };
 
   private _parseUrlHash(): void {
@@ -400,14 +424,18 @@ export class HomematicConfigPanel extends LitElement {
   };
 
   private async _loadPermissions(): Promise<void> {
-    if (!this._entryId) return;
+    const entryId = this._entryId;
+    if (!entryId) return;
     try {
-      this._permissions = await getUserPermissions(this.hass, this._entryId);
+      const permissions = await getUserPermissions(this.hass, entryId);
+      if (entryId !== this._entryId) return;
+      this._permissions = permissions;
       // Another entry may not offer the open tab.
-      if (this._view === "firmware-files" && !this._permissions.firmware_files) {
+      if (this._view === "firmware-files" && !permissions.firmware_files) {
         this._switchTab("devices");
       }
     } catch {
+      if (entryId !== this._entryId) return;
       // Fallback: if endpoint not available (backend not yet updated), assume admin
       this._permissions = { is_admin: true, permissions: [], backend: null };
     }
@@ -774,6 +802,7 @@ export class HomematicConfigPanel extends LitElement {
                 .entryId=${this._entryId}
                 .interfaceId=${this._selectedInterfaceId}
                 .deviceAddress=${this._selectedDevice}
+                .editable=${this._hasPermission("device_config")}
                 @channel-selected=${(e: CustomEvent) =>
                   this._navigateTo("channel-config", e.detail)}
                 @show-history=${(e: CustomEvent) => this._navigateTo("change-history", e.detail)}

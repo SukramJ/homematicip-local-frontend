@@ -1,3 +1,4 @@
+import { formatString } from "@hmip/schedule-core";
 import type { HomeAssistant } from "./types";
 
 import en from "../translations/en.json";
@@ -47,13 +48,6 @@ export function localize(
 ): string {
   const lang = hass.config.language ?? "en";
   const flat = getFlatTranslations(lang);
-  let text = flat[key] ?? flat[key.replace(/^panel\./, "")] ?? key;
-
-  if (params) {
-    for (const [name, value] of Object.entries(params)) {
-      text = text.replace(`{${name}}`, String(value));
-    }
-  }
-
-  return text;
+  const text = flat[key] ?? flat[key.replace(/^panel\./, "")] ?? key;
+  return params ? formatString(text, params) : text;
 }

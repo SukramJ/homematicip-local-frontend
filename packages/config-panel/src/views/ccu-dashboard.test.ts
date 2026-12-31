@@ -1,6 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { createHass, deepQueryAll, mount, textOf } from "@hmip/test-utils";
+import {
+  answerDialog,
+  createHass,
+  deepQueryAll,
+  installDialogStub,
+  mount,
+  settle,
+  textOf,
+  update,
+  type FakeHass,
+  type WsMessage,
+  type WsResponse,
+} from "@hmip/test-utils";
 import type { SignalQualityDevice } from "@hmip/panel-api";
 
 import "./ccu-dashboard";
@@ -80,5 +92,118 @@ describe("hm-ccu-dashboard signal quality", () => {
     const hmip = rowCells(dashboard, "Wall Switch");
     expect(hmip[4]).toBe("-65");
     expect(hmip[5]).toBe("—");
+  });
+});
+
+describe("hm-ccu-dashboard with several entries", () => {
+  const INBOX = "homematicip_local/ccu/get_inbox_devices";
+  const ACCEPT = "homematicip_local/ccu/accept_inbox_device";
+  const INSTALL_MODE = "homematicip_local/ccu/get_install_mode_status";
+  const SYSTEM = "homematicip_local/ccu/get_system_information";
+
+  const idle = {
+    hmip: { available: true, active: false, remaining_seconds: null },
+    bidcos: { available: false, active: false, remaining_seconds: null },
+  };
+
+  const inboxDevice = (name: string) => ({
+    device_id: "1",
+    address: "000ABC",
+    name,
+    device_type: "HmIP-BSM",
+    interface: "HmIP-RF",
+  });
+
+  /** Every answer names the entry it is for; `overrides` replaces some. */
+  const createBackend = (overrides: Record<string, WsResponse> = {}): FakeHass =>
+    createHass({
+      ws: {
+        [SYSTEM]: { name: "CCU", hostname: "ccu", available_interfaces: [] },
+        [INSTALL_MODE]: idle,
+        "homematicip_local/ccu/get_signal_quality": { devices: [] },
+        "homematicip_local/ccu/get_firmware_overview": { devices: [] },
+        [INBOX]: (m: WsMessage) => ({ devices: [inboxDevice(`Device of ${m.entry_id}`)] }),
+        "homematicip_local/ccu/get_service_messages": { messages: [] },
+        "homematicip_local/ccu/get_alarm_messages": { alarms: [] },
+        [ACCEPT]: { success: true },
+        ...overrides,
+      },
+    });
+
+  const view = (hass: FakeHass) =>
+    mount<HmCcuDashboard>("hm-ccu-dashboard", {
+      hass,
+      entryId: "entry-1",
+      _subTab: "pairing",
+    } as Partial<HmCcuDashboard>);
+
+  beforeAll(installDialogStub);
+  afterEach(() => {
+    vi.useRealTimers();
+    document.querySelectorAll("dialog").forEach((dialog) => dialog.remove());
+  });
+
+  it("drops an answer for the entry left behind", async () => {
+    let answer: (value: unknown) => void = () => {};
+    const hass = createBackend({
+      [SYSTEM]: (m: WsMessage) =>
+        m.entry_id === "entry-1"
+          ? new Promise((resolve) => (answer = resolve))
+          : { name: "Second", hostname: "ccu", available_interfaces: [] },
+    });
+    const el = await view(hass);
+    await update(el, { entryId: "entry-2" });
+    answer({ name: "First", hostname: "ccu", available_interfaces: [] });
+    await settle(el);
+
+    expect(textOf(el)).toContain("Device of entry-2");
+    expect(textOf(el)).not.toContain("Device of entry-1");
+  });
+
+  it("shows no rows of the entry left behind while the next one loads", async () => {
+    const hass = createBackend();
+    const el = await view(hass);
+    expect(textOf(el)).toContain("Device of entry-1");
+
+    hass.respond(SYSTEM, () => new Promise(() => {}));
+    await update(el, { entryId: "entry-2" });
+
+    expect(textOf(el)).not.toContain("Device of entry-1");
+  });
+
+  it("sends an action to the entry its row came from", async () => {
+    const hass = createBackend();
+    const el = await view(hass);
+    const accept = deepQueryAll(el, "ha-button").find((b) => textOf(b) === "Accept")!;
+    accept.dispatchEvent(new Event("click"));
+    await update(el, { entryId: "entry-2" });
+    answerDialog(true);
+    await settle(el);
+
+    expect(hass.lastSent(ACCEPT).entry_id).toBe("entry-1");
+    expect(textOf(el)).toContain("Device of entry-2");
+    expect(textOf(el)).not.toContain("Device of entry-1");
+  });
+
+  it("asks for the install mode again only after the previous answer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let answer: (value: unknown) => void = () => {};
+    const active = { ...idle, hmip: { ...idle.hmip, active: true, remaining_seconds: 50 } };
+    const hass = createBackend({ [INSTALL_MODE]: active });
+    const el = await view(hass);
+    hass.respond(INSTALL_MODE, () => new Promise((resolve) => (answer = resolve)));
+    const before = hass.sentOf(INSTALL_MODE).length;
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(hass.sentOf(INSTALL_MODE)).toHaveLength(before + 1);
+
+    answer(active);
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(hass.sentOf(INSTALL_MODE)).toHaveLength(before + 2);
+
+    el.remove();
+    answer(active);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(hass.sentOf(INSTALL_MODE)).toHaveLength(before + 2);
   });
 });

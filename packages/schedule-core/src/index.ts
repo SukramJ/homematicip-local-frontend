@@ -124,7 +124,13 @@ export {
   isValidScheduleEntity,
 } from "./utils/device-helpers";
 
-export { downloadJson, readJsonFile } from "./utils/import-export";
+export {
+  downloadJson,
+  readJsonFile,
+  readImportFile,
+  ImportFileTooLargeError,
+  MAX_IMPORT_FILE_BYTES,
+} from "./utils/import-export";
 
 // --- Localization ---
 export type { ScheduleTranslations, SupportedLanguage } from "./localization/types";
@@ -136,3 +142,6 @@ export {
   WebSocketClimateScheduleAdapter,
   WebSocketDeviceScheduleAdapter,
 } from "./adapters/websocket-adapter";
+
+export { describeLockEntries, isScheduleEntries } from "./utils/import-summary";
+export type { LockEntryLabels } from "./utils/import-summary";

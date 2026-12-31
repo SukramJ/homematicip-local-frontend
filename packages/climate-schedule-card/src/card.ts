@@ -1,5 +1,6 @@
 import { LitElement, html, css, PropertyValues } from "lit";
 import { property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import {
   HomematicScheduleCardConfig,
   HomeAssistant,
@@ -20,6 +21,8 @@ import {
   validateSimpleProfileData,
   getActiveProfileFromIndex,
   getDeviceAddress,
+  readImportFile,
+  ImportFileTooLargeError,
 } from "@hmip/schedule-core";
 import type { ClimateValidationMessage as ValidationMessage } from "@hmip/schedule-core";
 import type {
@@ -34,10 +37,17 @@ import type {
 import { getTranslations, formatString, Translations } from "./localization";
 import {
   errorMessage,
+  isUnauthorized,
   setClimateActiveProfile,
   setClimateScheduleWeekday,
   reloadDeviceConfig,
 } from "@hmip/panel-api";
+
+/** The thermostat and profile a write goes to, fixed when the action starts. */
+interface WriteTarget {
+  entityId: string;
+  profile: string;
+}
 
 export class HomematicScheduleCard extends LitElement {
   // Visual editor support
@@ -58,14 +68,18 @@ export class HomematicScheduleCard extends LitElement {
 
   @property({ attribute: false }) public hass!: HomeAssistant;
   @state() private _config?: HomematicScheduleCardConfig;
+  /** The profile `_scheduleData` belongs to, as the entity names it. */
   @state() private _currentProfile?: string;
   @state() private _activeDeviceProfile?: string;
   private _lastScheduleDataHash?: string;
   @state() private _scheduleData?: SimpleProfileData;
   @state() private _availableProfiles: string[] = [];
-  private _userSelectedProfile: boolean = false;
+  /** The configured profile already asked for, as `entity|profile`. */
+  private _requestedProfile?: string;
   @state() private _activeEntityId?: string;
   @state() private _editingWeekday?: Weekday;
+  /** What the open editor edits; the card may move on to another profile meanwhile. */
+  private _editSession?: WriteTarget & { scheduleData: SimpleProfileData };
   @state() private _copiedSchedule?: {
     weekday: Weekday;
     blocks: TimeBlock[];
@@ -96,6 +110,13 @@ export class HomematicScheduleCard extends LitElement {
 
   private get _isEditable(): boolean {
     return this._config?.editable ?? true;
+  }
+
+  /** Where a write that starts now goes, or undefined when the entity names no profile. */
+  private _writeTarget(): WriteTarget | undefined {
+    const entityId = this._getActiveEntityId();
+    if (!entityId || !this._currentProfile) return undefined;
+    return { entityId, profile: this._currentProfile };
   }
 
   public setConfig(config: HomematicScheduleCardConfig): void {
@@ -375,6 +396,8 @@ export class HomematicScheduleCard extends LitElement {
   protected willUpdate(changedProps: PropertyValues): void {
     super.willUpdate(changedProps);
 
+    if (!this._editingWeekday) this._editSession = undefined;
+
     if (changedProps.has("hass") && this._config) {
       this._updateFromEntity();
 
@@ -440,23 +463,30 @@ export class HomematicScheduleCard extends LitElement {
     }
 
     const deviceProfile = getActiveProfileFromIndex(attrs.device_active_profile_index);
-
     const deviceProfileChanged =
       deviceProfile !== undefined &&
       this._activeDeviceProfile !== undefined &&
       deviceProfile !== this._activeDeviceProfile;
-
-    if (deviceProfileChanged) {
-      this._userSelectedProfile = false;
-      this._reloadScheduleData(entityId, deviceProfile);
-    }
-
     this._activeDeviceProfile = deviceProfile;
 
-    const activeProfile = attrs.current_schedule_profile || attrs.active_profile;
-    if (!this._userSelectedProfile) {
-      this._currentProfile = this._config.profile || deviceProfile || activeProfile;
+    // `schedule_data` holds the one profile the integration currently shows to
+    // every card. The entity names it, so label and write exactly that one; the
+    // configured or the device's profile can be another.
+    this._currentProfile = attrs.current_schedule_profile || attrs.active_profile;
+
+    if (deviceProfileChanged) {
+      this._requestProfile(entityId, this._config.profile || deviceProfile);
+    } else if (this._config.profile) {
+      // Once per entity: a user or another card may choose a different one later.
+      const request = `${entityId}|${this._config.profile}`;
+      if (this._requestedProfile !== request) {
+        this._requestedProfile = request;
+        if (this._config.profile !== this._currentProfile) {
+          this._requestProfile(entityId, this._config.profile);
+        }
+      }
     }
+
     this._scheduleData = attrs.schedule_data;
     this._availableProfiles = (attrs.available_profiles || [])
       .slice()
@@ -471,7 +501,8 @@ export class HomematicScheduleCard extends LitElement {
       : undefined;
   }
 
-  private _reloadScheduleData(entityId: string, profile: string): void {
+  /** Ask the integration to show `profile`; its data arrives with a state update. */
+  private _requestProfile(entityId: string, profile: string): void {
     if (!this.hass) return;
     this._callSetActiveProfile(entityId, profile).catch(() => {
       // Silently ignore errors
@@ -487,23 +518,25 @@ export class HomematicScheduleCard extends LitElement {
 
     if (this._editingWeekday) {
       const confirmed = confirm(this._translations.ui.confirmDiscardChanges);
-      if (!confirmed) return;
+      if (!confirmed) {
+        // Puts the selector back to the profile that is shown.
+        this.requestUpdate();
+        return;
+      }
       this._editingWeekday = undefined;
     }
 
-    this._userSelectedProfile = true;
-
     try {
       await this._callSetActiveProfile(entityId, newProfile);
-      this._currentProfile = newProfile;
     } catch (err) {
       console.error("Failed to load profile data:", err);
-      const message = errorMessage(err);
-      if (message.includes("unauthorized") || message.includes("Unauthorized")) {
+      if (isUnauthorized(err)) {
         this._showAlert(this._translations.errors.insufficientPermissions);
       } else {
         this._showAlert(
-          formatString(this._translations.errors.failedToChangeProfile, { error: message }),
+          formatString(this._translations.errors.failedToChangeProfile, {
+            error: errorMessage(err),
+          }),
         );
       }
     }
@@ -512,7 +545,11 @@ export class HomematicScheduleCard extends LitElement {
   // Grid event handlers
   private _onWeekdayClick(e: CustomEvent<WeekdayClickDetail>): void {
     if (!this._isEditable) return;
-    if (!this._scheduleData) return;
+    const target = this._writeTarget();
+    if (!this._scheduleData || !target) return;
+    if (!this._editingWeekday) {
+      this._editSession = { ...target, scheduleData: this._scheduleData };
+    }
     this._editingWeekday = e.detail.weekday;
   }
 
@@ -542,12 +579,11 @@ export class HomematicScheduleCard extends LitElement {
   private async _onPasteSchedule(e: CustomEvent<PasteScheduleDetail>): Promise<void> {
     if (!this._isEditable) return;
     const weekday = e.detail.weekday;
-    if (!this._config || !this.hass || !this._currentProfile || !this._copiedSchedule) {
+    const target = this._writeTarget();
+    if (!this._config || !this.hass || !target || !this._copiedSchedule) {
       return;
     }
-
-    const entityId = this._getActiveEntityId();
-    if (!entityId) return;
+    const { entityId, profile } = target;
 
     const baseTemperature =
       this._copiedSchedule.baseTemperature ?? calculateBaseTemperature(this._copiedSchedule.blocks);
@@ -578,20 +614,7 @@ export class HomematicScheduleCard extends LitElement {
 
     try {
       const { base_temperature: baseTemp, periods } = simpleWeekdayData;
-      await this._callSetScheduleWeekday(
-        entityId,
-        this._currentProfile,
-        weekday,
-        baseTemp,
-        periods,
-      );
-
-      if (this._scheduleData) {
-        this._scheduleData = {
-          ...this._scheduleData,
-          [weekday]: simpleWeekdayData,
-        };
-      }
+      await this._callSetScheduleWeekday(entityId, profile, weekday, baseTemp, periods);
 
       this._updateFromEntity();
       this.requestUpdate();
@@ -603,12 +626,13 @@ export class HomematicScheduleCard extends LitElement {
       }
     } catch (err) {
       console.error("Failed to paste schedule:", err);
-      const message = errorMessage(err);
-      if (message.includes("unauthorized") || message.includes("Unauthorized")) {
+      if (isUnauthorized(err)) {
         this._showAlert(this._translations.errors.insufficientPermissions);
       } else {
         this._showAlert(
-          formatString(this._translations.errors.failedToPasteSchedule, { error: message }),
+          formatString(this._translations.errors.failedToPasteSchedule, {
+            error: errorMessage(err),
+          }),
         );
       }
     } finally {
@@ -622,10 +646,9 @@ export class HomematicScheduleCard extends LitElement {
 
   // Editor event handlers
   private async _onSaveSchedule(e: CustomEvent<SaveScheduleDetail>): Promise<void> {
-    if (!this._config || !this.hass || !this._currentProfile) return;
-
-    const entityId = this._getActiveEntityId();
-    if (!entityId) return;
+    const target = this._editSession ?? this._writeTarget();
+    if (!this._config || !this.hass || !target) return;
+    const { entityId, profile } = target;
 
     // The editor reports every weekday it changed; the service writes one at a
     // time, so they go out in order and the first failure aborts the rest.
@@ -654,20 +677,7 @@ export class HomematicScheduleCard extends LitElement {
     try {
       for (const { weekday, data } of days) {
         const { base_temperature: baseTemp, periods } = data;
-        await this._callSetScheduleWeekday(
-          entityId,
-          this._currentProfile,
-          weekday,
-          baseTemp,
-          periods,
-        );
-
-        if (this._scheduleData) {
-          this._scheduleData = {
-            ...this._scheduleData,
-            [weekday]: data,
-          };
-        }
+        await this._callSetScheduleWeekday(entityId, profile, weekday, baseTemp, periods);
       }
 
       this._updateFromEntity();
@@ -680,12 +690,13 @@ export class HomematicScheduleCard extends LitElement {
       }
     } catch (err) {
       console.error("Failed to save schedule:", err);
-      const message = errorMessage(err);
-      if (message.includes("unauthorized") || message.includes("Unauthorized")) {
+      if (isUnauthorized(err)) {
         this._showAlert(this._translations.errors.insufficientPermissions);
       } else {
         this._showAlert(
-          formatString(this._translations.errors.failedToSaveSchedule, { error: message }),
+          formatString(this._translations.errors.failedToSaveSchedule, {
+            error: errorMessage(err),
+          }),
         );
       }
     } finally {
@@ -752,7 +763,9 @@ export class HomematicScheduleCard extends LitElement {
   }
 
   private _importSchedule(): void {
-    if (!this._isEditable) return;
+    const target = this._writeTarget();
+    if (!this._isEditable || !target) return;
+    const { entityId, profile } = target;
     const input = document.createElement("input");
     input.type = "file";
     input.accept = ".json,application/json";
@@ -767,7 +780,7 @@ export class HomematicScheduleCard extends LitElement {
       }
 
       try {
-        const text = await file.text();
+        const text = await readImportFile(file);
         let importData: unknown;
 
         try {
@@ -801,8 +814,13 @@ export class HomematicScheduleCard extends LitElement {
           return;
         }
 
-        const entityId = this._getActiveEntityId();
-        if (!this._config || !this.hass || !this._currentProfile || !entityId) return;
+        if (!this._config || !this.hass) return;
+
+        const question = formatString(this._translations.ui.confirmImport, {
+          name: this._getEntityDisplayName(entityId),
+          profile,
+        });
+        if (!confirm(question)) return;
 
         this._isLoading = true;
         this._loadingTimeoutId = window.setTimeout(() => {
@@ -818,15 +836,13 @@ export class HomematicScheduleCard extends LitElement {
               const { base_temperature: baseTemperature, periods } = simpleWeekdayData;
               await this._callSetScheduleWeekday(
                 entityId,
-                this._currentProfile,
+                profile,
                 weekday,
                 baseTemperature,
                 periods,
               );
             }
           }
-
-          this._scheduleData = importedSchedule;
 
           this._updateFromEntity();
           this.requestUpdate();
@@ -840,7 +856,11 @@ export class HomematicScheduleCard extends LitElement {
         } catch (err) {
           console.error("Failed to import schedule:", err);
           this._showAlert(
-            formatString(this._translations.errors.failedToImport, { error: errorMessage(err) }),
+            isUnauthorized(err)
+              ? this._translations.errors.insufficientPermissions
+              : formatString(this._translations.errors.failedToImport, {
+                  error: errorMessage(err),
+                }),
           );
         } finally {
           if (this._loadingTimeoutId !== undefined) {
@@ -852,7 +872,9 @@ export class HomematicScheduleCard extends LitElement {
       } catch (err) {
         console.error("Failed to read import file:", err);
         this._showAlert(
-          formatString(this._translations.errors.failedToImport, { error: errorMessage(err) }),
+          err instanceof ImportFileTooLargeError
+            ? this._translations.errors.importFileTooLarge
+            : formatString(this._translations.errors.failedToImport, { error: errorMessage(err) }),
         );
       }
     };
@@ -941,7 +963,6 @@ export class HomematicScheduleCard extends LitElement {
     this._activeEntityId = entityId;
     this._editingWeekday = undefined;
     this._copiedSchedule = undefined;
-    this._userSelectedProfile = false;
     this._updateFromEntity();
   }
 
@@ -1027,7 +1048,7 @@ export class HomematicScheduleCard extends LitElement {
               ? html`
                   <ha-select
                     class="profile-selector"
-                    .value=${this._currentProfile || ""}
+                    .value=${live(this._currentProfile || "")}
                     .options=${this._availableProfiles.map((profile) => ({
                       value: profile,
                       label:
@@ -1050,6 +1071,7 @@ export class HomematicScheduleCard extends LitElement {
             this._isEditable
               ? html`<ha-icon-button
                   .path=${"M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z"}
+                  data-action="import"
                   @click=${this._importSchedule}
                   .label=${this._translations.ui.importTooltip}
                 ></ha-icon-button>`
@@ -1073,7 +1095,7 @@ export class HomematicScheduleCard extends LitElement {
               ? html`
                   <hmip-schedule-grid
                     .scheduleData=${this._scheduleData}
-                    .editable=${this._isEditable}
+                    .editable=${this._isEditable && this._currentProfile !== undefined}
                     .showTemperature=${this._config.show_temperature ?? true}
                     .showGradient=${this._config.show_gradient ?? false}
                     .temperatureUnit=${this._config.temperature_unit || "\u00B0C"}
@@ -1106,7 +1128,7 @@ export class HomematicScheduleCard extends LitElement {
       <hmip-schedule-editor
         .open=${!!this._editingWeekday}
         .weekday=${this._editingWeekday}
-        .scheduleData=${this._scheduleData}
+        .scheduleData=${this._editSession?.scheduleData}
         .minTemp=${this._minTemp}
         .maxTemp=${this._maxTemp}
         .tempStep=${this._tempStep}

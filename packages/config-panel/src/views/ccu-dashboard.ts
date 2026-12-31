@@ -64,7 +64,7 @@ export class HmCcuDashboard extends LitElement {
   @state() private _firmwareFilter = "";
   @state() private _firmwareStateFilter = "";
 
-  private _installModeTimer?: ReturnType<typeof setInterval>;
+  private _installModeTimer?: ReturnType<typeof setTimeout>;
   private _pollTimer?: ReturnType<typeof setTimeout>;
   private static readonly _POLL_INTERVAL = 30000;
 
@@ -74,9 +74,32 @@ export class HmCcuDashboard extends LitElement {
     this._stopPolling();
   }
 
+  willUpdate(changedProps: Map<string, unknown>): void {
+    if (!changedProps.has("entryId")) return;
+    // Nothing of the entry left behind stays on screen, or its rows would
+    // offer their actions under the new entry.
+    this._stopPolling();
+    this._stopInstallModePolling();
+    this._sysInfo = null;
+    this._installMode = null;
+    this._signalDevices = null;
+    this._firmware = null;
+    this._inboxDevices = [];
+    this._serviceMessages = [];
+    this._alarmMessages = [];
+    this._error = "";
+    this._loading = true;
+    this._backupRunning = false;
+    this._refreshingFirmware = false;
+  }
+
+  /** Whether an answer for `entryId` still belongs on screen. */
+  private _shows(entryId: string): boolean {
+    return this.isConnected && entryId === this.entryId;
+  }
+
   updated(changedProps: Map<string, unknown>): void {
     if (changedProps.has("entryId") && this.entryId) {
-      this._stopPolling();
       this._fetchAll();
     }
   }
@@ -94,7 +117,8 @@ export class HmCcuDashboard extends LitElement {
   }
 
   private async _fetchAll(): Promise<void> {
-    if (!this.entryId) return;
+    const entryId = this.entryId;
+    if (!entryId) return;
     const isInitialLoad = this._sysInfo === null;
     if (isInitialLoad) {
       this._loading = true;
@@ -110,14 +134,15 @@ export class HmCcuDashboard extends LitElement {
         serviceMessages,
         alarmMessages,
       ] = await Promise.all([
-        getSystemInformation(this.hass, this.entryId),
-        getInstallModeStatus(this.hass, this.entryId),
-        getSignalQuality(this.hass, this.entryId),
-        getFirmwareOverview(this.hass, this.entryId),
-        getInboxDevices(this.hass, this.entryId).catch(() => [] as InboxDevice[]),
-        getServiceMessages(this.hass, this.entryId).catch(() => [] as ServiceMessage[]),
-        getAlarmMessages(this.hass, this.entryId).catch(() => [] as AlarmMessage[]),
+        getSystemInformation(this.hass, entryId),
+        getInstallModeStatus(this.hass, entryId),
+        getSignalQuality(this.hass, entryId),
+        getFirmwareOverview(this.hass, entryId),
+        getInboxDevices(this.hass, entryId).catch(() => [] as InboxDevice[]),
+        getServiceMessages(this.hass, entryId).catch(() => [] as ServiceMessage[]),
+        getAlarmMessages(this.hass, entryId).catch(() => [] as AlarmMessage[]),
       ]);
+      if (!this._shows(entryId)) return;
       this._sysInfo = sysInfo;
       this._installMode = installMode;
       this._signalDevices = signalDevices;
@@ -129,10 +154,12 @@ export class HmCcuDashboard extends LitElement {
         this._startInstallModePolling();
       }
     } catch (err) {
-      this._error = errorMessage(err);
+      if (this._shows(entryId)) this._error = errorMessage(err);
     } finally {
-      this._loading = false;
-      this._scheduleNextPoll();
+      if (this._shows(entryId)) {
+        this._loading = false;
+        this._scheduleNextPoll();
+      }
     }
   }
 
@@ -141,6 +168,7 @@ export class HmCcuDashboard extends LitElement {
   }
 
   private async _handleCreateBackup(): Promise<void> {
+    const { entryId } = this;
     const confirmed = await showConfirmationDialog(this, {
       title: this._l("ccu.create_backup_title"),
       text: this._l("ccu.create_backup_text"),
@@ -151,7 +179,7 @@ export class HmCcuDashboard extends LitElement {
 
     this._backupRunning = true;
     try {
-      const result = await createBackup(this.hass, this.entryId);
+      const result = await createBackup(this.hass, entryId);
       if (result.success) {
         const sizeMB = (result.size / 1024 / 1024).toFixed(1);
         showToast(this, {
@@ -161,11 +189,12 @@ export class HmCcuDashboard extends LitElement {
     } catch {
       showToast(this, { message: this._l("ccu.backup_failed") });
     } finally {
-      this._backupRunning = false;
+      if (this._shows(entryId)) this._backupRunning = false;
     }
   }
 
   private async _handleTriggerInstallMode(iface: "hmip" | "bidcos"): Promise<void> {
+    const { entryId } = this;
     const label = iface === "hmip" ? "HmIP-RF" : "BidCos-RF";
     const confirmed = await showConfirmationDialog(this, {
       title: this._l("ccu.install_mode_title"),
@@ -176,51 +205,64 @@ export class HmCcuDashboard extends LitElement {
     if (!confirmed) return;
 
     try {
-      await triggerInstallMode(this.hass, this.entryId, iface);
+      await triggerInstallMode(this.hass, entryId, iface);
       showToast(this, { message: this._l("ccu.install_mode_activated", { interface: label }) });
-      this._installMode = await getInstallModeStatus(this.hass, this.entryId);
+      const installMode = await getInstallModeStatus(this.hass, entryId);
+      if (!this._shows(entryId)) return;
+      this._installMode = installMode;
       this._startInstallModePolling();
     } catch {
       showToast(this, { message: this._l("ccu.action_failed") });
     }
   }
 
+  /** Ask once a second while the mode is active, never before the last answer. */
   private _startInstallModePolling(): void {
     this._stopInstallModePolling();
-    this._installModeTimer = setInterval(async () => {
+    const { entryId } = this;
+    const timer = setTimeout(async () => {
       try {
-        this._installMode = await getInstallModeStatus(this.hass, this.entryId);
-        const anyActive = this._installMode.hmip.active || this._installMode.bidcos.active;
-        if (!anyActive) {
+        const installMode = await getInstallModeStatus(this.hass, entryId);
+        // Stopped or restarted while the call was under way.
+        if (this._installModeTimer !== timer) return;
+        this._installMode = installMode;
+        if (installMode.hmip.active || installMode.bidcos.active) {
+          this._startInstallModePolling();
+        } else {
           this._stopInstallModePolling();
         }
       } catch {
-        this._stopInstallModePolling();
+        if (this._installModeTimer === timer) this._stopInstallModePolling();
       }
     }, 1000);
+    this._installModeTimer = timer;
   }
 
   private _stopInstallModePolling(): void {
     if (this._installModeTimer !== undefined) {
-      clearInterval(this._installModeTimer);
+      clearTimeout(this._installModeTimer);
       this._installModeTimer = undefined;
     }
   }
 
   private async _handleRefreshFirmware(): Promise<void> {
+    const { entryId } = this;
     this._refreshingFirmware = true;
     try {
-      await refreshFirmwareData(this.hass, this.entryId);
+      await refreshFirmwareData(this.hass, entryId);
       showToast(this, { message: this._l("ccu.firmware_refreshed") });
-      this._firmware = await getFirmwareOverview(this.hass, this.entryId);
+      const firmware = await getFirmwareOverview(this.hass, entryId);
+      if (!this._shows(entryId)) return;
+      this._firmware = firmware;
     } catch {
       showToast(this, { message: this._l("ccu.action_failed") });
     } finally {
-      this._refreshingFirmware = false;
+      if (this._shows(entryId)) this._refreshingFirmware = false;
     }
   }
 
   private async _handleUpdateFirmware(dev: FirmwareDevice): Promise<void> {
+    const { entryId } = this;
     const confirmed = await showConfirmationDialog(this, {
       title: this._l("ccu.update_firmware"),
       text: this._l("ccu.update_firmware_confirm", { device: dev.name }),
@@ -230,7 +272,7 @@ export class HmCcuDashboard extends LitElement {
     if (!confirmed) return;
 
     try {
-      await updateDeviceFirmware(this.hass, this.entryId, dev.address);
+      await updateDeviceFirmware(this.hass, entryId, dev.address);
       showToast(this, {
         message: this._l("ccu.update_firmware_success", { device: dev.name }),
       });
@@ -438,6 +480,7 @@ export class HmCcuDashboard extends LitElement {
   }
 
   private async _handleAcceptInboxDevice(device: InboxDevice): Promise<void> {
+    const { entryId } = this;
     const deviceName = await showPromptDialog(this, {
       title: this._l("ccu.accept_device_title"),
       text: this._l("ccu.accept_device_text", { device: device.name || device.address }),
@@ -451,7 +494,7 @@ export class HmCcuDashboard extends LitElement {
     try {
       await acceptInboxDevice(
         this.hass,
-        this.entryId,
+        entryId,
         device.address,
         deviceName || undefined,
         deviceName ? device.device_id : undefined,
@@ -459,27 +502,35 @@ export class HmCcuDashboard extends LitElement {
       showToast(this, {
         message: this._l("ccu.accept_device_success", { device: deviceName || device.address }),
       });
-      this._inboxDevices = await getInboxDevices(this.hass, this.entryId).catch(() => []);
+      const inboxDevices = await getInboxDevices(this.hass, entryId).catch(() => []);
+      if (!this._shows(entryId)) return;
+      this._inboxDevices = inboxDevices;
     } catch {
       showToast(this, { message: this._l("ccu.action_failed") });
     }
   }
 
   private async _handleAcknowledgeServiceMessage(msg: ServiceMessage): Promise<void> {
+    const { entryId } = this;
     try {
-      await acknowledgeServiceMessage(this.hass, this.entryId, msg.msg_id);
+      await acknowledgeServiceMessage(this.hass, entryId, msg.msg_id);
       showToast(this, { message: this._l("ccu.message_acknowledged") });
-      this._serviceMessages = await getServiceMessages(this.hass, this.entryId).catch(() => []);
+      const serviceMessages = await getServiceMessages(this.hass, entryId).catch(() => []);
+      if (!this._shows(entryId)) return;
+      this._serviceMessages = serviceMessages;
     } catch {
       showToast(this, { message: this._l("ccu.action_failed") });
     }
   }
 
   private async _handleAcknowledgeAlarmMessage(alarm: AlarmMessage): Promise<void> {
+    const { entryId } = this;
     try {
-      await acknowledgeAlarmMessage(this.hass, this.entryId, alarm.alarm_id);
+      await acknowledgeAlarmMessage(this.hass, entryId, alarm.alarm_id);
       showToast(this, { message: this._l("ccu.message_acknowledged") });
-      this._alarmMessages = await getAlarmMessages(this.hass, this.entryId).catch(() => []);
+      const alarmMessages = await getAlarmMessages(this.hass, entryId).catch(() => []);
+      if (!this._shows(entryId)) return;
+      this._alarmMessages = alarmMessages;
     } catch {
       showToast(this, { message: this._l("ccu.action_failed") });
     }

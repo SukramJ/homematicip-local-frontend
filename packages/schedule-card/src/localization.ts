@@ -90,6 +90,9 @@ export interface Translations {
     ifBefore: string;
     ifAfter: string;
     maxEntriesReached: string;
+    confirmImport: string;
+    importLockEntries: string;
+    importDomainMismatch: string;
     showMore: string;
     showLess: string;
     confirmDelete: string;
@@ -121,6 +124,7 @@ export interface Translations {
     failedToExport: string;
     failedToImport: string;
     invalidImportFile: string;
+    importFileTooLarge: string;
     invalidImportFormat: string;
     invalidImportData: string;
     incompatibleEntity: string;
@@ -223,6 +227,10 @@ const en: Translations = {
     ifBefore: "if before",
     ifAfter: "if after",
     maxEntriesReached: "Maximum number of entries reached ({max})",
+    confirmImport: "Replace the whole schedule of {device} with the {count} entries of this file?",
+    importLockEntries: "These entries act on the lock or on user permissions:",
+    importDomainMismatch:
+      "The file was exported from a device of type {source}, this device is of type {target}.",
     showMore: "Show more",
     showLess: "Show less",
     confirmDelete: "Are you sure you want to delete this event?",
@@ -253,6 +261,7 @@ const en: Translations = {
     failedToExport: "Failed to export schedule: {error}",
     failedToImport: "Failed to import schedule: {error}",
     invalidImportFile: "Invalid file format. Please select a JSON file.",
+    importFileTooLarge: "The file is too large for an import.",
     invalidImportFormat: "Invalid JSON format in file.",
     invalidImportData: "Invalid schedule data: {error}",
     incompatibleEntity:
@@ -355,6 +364,11 @@ const de: Translations = {
     ifBefore: "wenn vor",
     ifAfter: "wenn nach",
     maxEntriesReached: "Maximale Anzahl an Einträgen erreicht ({max})",
+    confirmImport:
+      "Den gesamten Zeitplan von {device} durch die {count} Einträge dieser Datei ersetzen?",
+    importLockEntries: "Diese Einträge wirken auf das Schloss oder auf Benutzerberechtigungen:",
+    importDomainMismatch:
+      "Die Datei stammt von einem Gerät vom Typ {source}, dieses Gerät ist vom Typ {target}.",
     showMore: "Mehr anzeigen",
     showLess: "Weniger anzeigen",
     confirmDelete: "Möchten Sie dieses Ereignis wirklich löschen?",
@@ -385,6 +399,7 @@ const de: Translations = {
     failedToExport: "Fehler beim Exportieren des Zeitplans: {error}",
     failedToImport: "Fehler beim Importieren des Zeitplans: {error}",
     invalidImportFile: "Ungültiges Dateiformat. Bitte wählen Sie eine JSON-Datei.",
+    importFileTooLarge: "Die Datei ist für einen Import zu groß.",
     invalidImportFormat: "Ungültiges JSON-Format in der Datei.",
     invalidImportData: "Ungültige Zeitplandaten: {error}",
     incompatibleEntity:
@@ -412,13 +427,7 @@ export function getTranslations(language: string): Translations {
   return translations[lang] || translations.en;
 }
 
-export function formatString(template: string, params: Record<string, string>): string {
-  let result = template;
-  for (const [key, value] of Object.entries(params)) {
-    result = result.replace(`{${key}}`, value);
-  }
-  return result;
-}
+export { formatString } from "@hmip/schedule-core";
 
 export function getDomainLabel(
   domain: import("@hmip/schedule-core").ScheduleDomain | undefined,

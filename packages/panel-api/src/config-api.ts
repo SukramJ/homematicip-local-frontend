@@ -22,7 +22,7 @@ import type {
 export const LINKABLE_INTERFACES = new Set(["BidCos-RF", "BidCos-Wired", "HmIP-RF"]);
 
 export function getDeviceIconUrl(entryId: string, filename: string): string {
-  return `/api/homematicip_local/${entryId}/device_icon/${filename}`;
+  return `/api/homematicip_local/${encodeURIComponent(entryId)}/device_icon/${encodeURIComponent(filename)}`;
 }
 
 // --- Device commands ---

@@ -1,13 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  answerDialog,
   createHass,
+  deepQuery,
   deviceInfo,
   eventSpy,
   featureOverview,
+  formSchema,
+  installDialogStub,
   mount,
   optionsOf,
   selectOption,
+  settle,
   userPermissions,
   type FakeHass,
   type WsMessage,
@@ -593,5 +598,104 @@ describe("device firmware tab", () => {
     await pickEntry(panel, "ccu");
     await vi.waitFor(() => expect(panel.renderRoot.querySelector("hm-device-list")).not.toBeNull());
     expect(panel.renderRoot.querySelector("hm-firmware-files")).toBeNull();
+  });
+});
+
+describe("homematic-config entry switch", () => {
+  it("shows the rights of the picked entry, whichever answer comes last", async () => {
+    const hass = hassFor([
+      { id: "first", backend: "CCU" },
+      { id: "second", backend: "CCU" },
+    ]);
+    const panel = await mountPanel(hass);
+    let answerFirst: (value: unknown) => void = () => {};
+    hass.respond(PERMISSIONS, (m: WsMessage) =>
+      m.entry_id === "first"
+        ? new Promise((resolve) => (answerFirst = resolve))
+        : userPermissions({ is_admin: false }),
+    );
+
+    await pickEntry(panel, "first");
+    await pickEntry(panel, "second");
+    await settle(panel);
+    answerFirst(userPermissions({ is_admin: true }));
+    await settle(panel);
+
+    expect(tabLabels(panel)).toEqual(["Devices"]);
+  });
+});
+
+describe("homematic-config browser back with unsaved changes", () => {
+  const CHANNEL = "#tab=devices&view=channel-config&entry=ccu&device=000ABCDE&channel=000ABCDE:1";
+  const DEVICE = "#tab=devices&view=device-detail&entry=ccu&device=000ABCDE";
+
+  beforeAll(installDialogStub);
+  afterEach(() => document.querySelectorAll("dialog").forEach((dialog) => dialog.remove()));
+
+  /** The panel on a channel's configuration, with one value changed. */
+  async function dirtyPanel(): Promise<HomematicConfigPanel> {
+    window.history.replaceState(null, "", `/${CHANNEL}`);
+    const hass = hassFor([{ id: "ccu", backend: "CCU" }]);
+    hass.respond("homematicip_local/config/get_form_schema", formSchema());
+    hass.respond("homematicip_local/config/session_open", { success: true });
+    hass.respond("homematicip_local/config/session_set", { validation_errors: {} });
+    const panel = await mountPanel(hass);
+    const form = await vi.waitFor(() => {
+      const el = deepQuery(panel, "hm-config-form");
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    form.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { parameterId: "GLOBAL_BUTTON_LOCK", value: true, currentValue: false },
+      }),
+    );
+    await settle(panel);
+    return panel;
+  }
+
+  async function goBack(panel: HomematicConfigPanel): Promise<void> {
+    window.history.replaceState(null, "", `/${DEVICE}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await settle(panel);
+  }
+
+  it("stays on the page, address included, unless the changes are discarded", async () => {
+    const panel = await dirtyPanel();
+    await goBack(panel);
+    expect(deepQuery(panel, "hm-channel-config")).not.toBeNull();
+
+    answerDialog(false);
+    await settle(panel);
+
+    expect(deepQuery(panel, "hm-channel-config")).not.toBeNull();
+    expect(window.location.hash).toContain("view=channel-config");
+  });
+
+  it("follows the address once the changes are discarded", async () => {
+    const panel = await dirtyPanel();
+    await goBack(panel);
+    answerDialog(true);
+    await settle(panel);
+
+    expect(deepQuery(panel, "hm-device-detail")).not.toBeNull();
+    expect(window.location.hash).toContain("view=device-detail");
+  });
+
+  it("does not ask on another page of Home Assistant", async () => {
+    const panel = await dirtyPanel();
+    window.history.replaceState(null, "", "/lovelace/0#view=x");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await settle(panel);
+
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  it("asks once, however often back is pressed", async () => {
+    const panel = await dirtyPanel();
+    await goBack(panel);
+    await goBack(panel);
+
+    expect(document.querySelectorAll("dialog")).toHaveLength(1);
   });
 });

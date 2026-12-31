@@ -41,6 +41,10 @@ describe("formatString", () => {
     );
   });
 
+  it("inserts a value as it is, whatever characters it holds", () => {
+    expect(formatString("Entity {entity}", { entity: "$& {entity}" })).toBe("Entity $& {entity}");
+  });
+
   it("substitutes several placeholders", () => {
     expect(formatString("{a} then {b}", { a: "first", b: "second" })).toBe("first then second");
   });

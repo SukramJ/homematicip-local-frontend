@@ -58,7 +58,7 @@ export type {
 export { BACKEND_LOOM } from "./types";
 
 // Errors
-export { asError, errorMessage } from "./error-message";
+export { asError, errorMessage, isUnauthorized } from "./error-message";
 
 // Config API
 export {
