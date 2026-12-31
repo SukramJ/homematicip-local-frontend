@@ -8,6 +8,7 @@
     "no": "Nein",
     "retry": "Erneut versuchen",
     "close": "Schließen",
+    "file_too_large": "Die Datei ist für einen Import zu groß.",
     "error_loading": "Fehler beim Laden."
   },
   "device_list": {
@@ -44,7 +45,7 @@
     "export_success": "Konfiguration erfolgreich exportiert.",
     "export_failed": "Export der Konfiguration fehlgeschlagen.",
     "import_confirm_title": "Konfiguration importieren",
-    "import_confirm_text": "Konfiguration importieren und auf Kanal {channel} anwenden?",
+    "import_confirm_text": "Diese {count} Wert(e) der Datei in den Kanal {channel} schreiben?",
     "import_success": "Konfiguration erfolgreich importiert.",
     "import_failed": "Import der Konfiguration fehlgeschlagen.",
     "import_validation_failed": "Import-Validierung fehlgeschlagen.",
@@ -162,6 +163,7 @@
     "last_value": "Letzter Wert",
     "custom_time": "Benutzerdefiniert",
     "test_profile": "Profil testen",
+    "test_profile_confirm": "Die Werte des Profils „{profile}“ in die Verknüpfung {sender} → {receiver} schreiben? Sie bleiben im Gerät, bis andere Werte geschrieben werden.",
     "test_profile_success": "Profil erfolgreich angewendet",
     "test_profile_failed": "Profil konnte nicht angewendet werden"
   },

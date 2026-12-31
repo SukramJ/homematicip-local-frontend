@@ -774,6 +774,7 @@ export class HomematicConfigPanel extends LitElement {
                 .entryId=${this._entryId}
                 .interfaceId=${this._selectedInterfaceId}
                 .deviceAddress=${this._selectedDevice}
+                .editable=${this._hasPermission("device_config")}
                 @channel-selected=${(e: CustomEvent) =>
                   this._navigateTo("channel-config", e.detail)}
                 @show-history=${(e: CustomEvent) => this._navigateTo("change-history", e.detail)}

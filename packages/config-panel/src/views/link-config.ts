@@ -161,7 +161,7 @@ export class HmLinkConfig extends LitElement {
   }
 
   private _emitReceiverChange(parameterId: string, value: unknown): void {
-    const param = this._findParameter(parameterId);
+    const param = this._findParameter(this._receiverSchema, parameterId);
     const currentValue = param?.current_value;
     if (value === currentValue) {
       this._receiverPendingChanges.delete(parameterId);
@@ -184,27 +184,43 @@ export class HmLinkConfig extends LitElement {
 
     const newChanges = new Map<string, unknown>();
     for (const [paramId, value] of Object.entries(profile.fixed_params)) {
-      const param = this._findParameter(paramId);
+      const param = this._findParameter(this._receiverSchema, paramId);
       if (param && param.current_value !== value) newChanges.set(paramId, value);
     }
     for (const [paramId, value] of Object.entries(profile.default_values)) {
-      const param = this._findParameter(paramId);
+      const param = this._findParameter(this._receiverSchema, paramId);
       if (param && param.current_value !== value) newChanges.set(paramId, value);
     }
     this._receiverPendingChanges = newChanges;
   }
 
   private async _handleTestProfile(): Promise<void> {
-    if (this._testing || this._selectedProfileId === 0) return;
+    if (this._testing || !this.editable || this._selectedProfileId === 0) return;
+    const { entryId, interfaceId, senderAddress, receiverAddress } = this;
+    const profileId = this._selectedProfileId;
+    const profile = this._profiles?.find((p) => p.id === profileId);
+
+    const confirmed = await showConfirmationDialog(this, {
+      title: this._l("link_config.test_profile"),
+      text: this._l("link_config.test_profile_confirm", {
+        profile: profile?.name ?? profileId,
+        sender: senderAddress,
+        receiver: receiverAddress,
+      }),
+      confirmText: this._l("link_config.test_profile"),
+      dismissText: this._l("common.cancel"),
+    });
+    if (!confirmed) return;
+
     this._testing = true;
     try {
       await testLinkProfile(
         this.hass,
-        this.entryId,
-        this.interfaceId,
-        this.senderAddress,
-        this.receiverAddress,
-        this._selectedProfileId,
+        entryId,
+        interfaceId,
+        senderAddress,
+        receiverAddress,
+        profileId,
       );
       showToast(this, { message: this._l("link_config.test_profile_success") });
     } catch {
@@ -246,13 +262,13 @@ export class HmLinkConfig extends LitElement {
     if (!this._isDirty || this._saving) return;
 
     const allChanges = [
-      ...this._receiverPendingChanges.entries(),
-      ...this._senderPendingChanges.entries(),
+      ...[...this._receiverPendingChanges].map((c) => [this._receiverSchema, ...c] as const),
+      ...[...this._senderPendingChanges].map((c) => [this._senderSchema, ...c] as const),
     ];
     const changeCount = allChanges.length;
     const changeSummary = allChanges
-      .map(([key, value]) => {
-        const param = this._findParameter(key);
+      .map(([schema, key, value]) => {
+        const param = this._findParameter(schema, key);
         const label = param?.label ?? key;
         const oldValue = param?.current_value ?? "?";
         return `${label}: ${oldValue} \u2192 ${value}`;
@@ -313,15 +329,11 @@ export class HmLinkConfig extends LitElement {
     }
   }
 
-  private _findParameter(parameterId: string) {
-    for (const schema of [this._receiverSchema, this._senderSchema]) {
-      if (!schema) continue;
-      for (const section of schema.sections) {
-        const found = section.parameters.find((p) => p.id === parameterId);
-        if (found) return found;
-      }
-    }
-    return undefined;
+  /** Both ends can have a parameter of the same name, so the schema is the caller's. */
+  private _findParameter(schema: FormSchema | null, parameterId: string) {
+    return schema?.sections
+      .flatMap((section) => section.parameters)
+      .find((parameter) => parameter.id === parameterId);
   }
 
   private async _promptDiscard(): Promise<boolean> {
@@ -369,9 +381,13 @@ export class HmLinkConfig extends LitElement {
             @closed=${(e: Event) => e.stopPropagation()}
           ></ha-select>
           ${
-            this._selectedProfileId > 0
+            this._selectedProfileId > 0 && this.editable
               ? html`
-                  <ha-button @click=${this._handleTestProfile} .disabled=${this._testing}>
+                  <ha-button
+                    data-action="test-profile"
+                    @click=${this._handleTestProfile}
+                    .disabled=${this._testing}
+                  >
                     ${this._testing ? this._l("common.loading") : this._l("link_config.test_profile")}
                   </ha-button>
                 `
@@ -682,6 +698,7 @@ export class HmLinkConfig extends LitElement {
                 </ha-button>
                 <ha-button
                   raised
+                  data-action="save"
                   @click=${this._handleSave}
                   .disabled=${!this._isDirty || this._saving}
                 >

@@ -8,6 +8,7 @@
     "no": "No",
     "retry": "Retry",
     "close": "Close",
+    "file_too_large": "The file is too large for an import.",
     "error_loading": "Failed to load."
   },
   "device_list": {
@@ -44,7 +45,7 @@
     "export_success": "Configuration exported successfully.",
     "export_failed": "Failed to export configuration.",
     "import_confirm_title": "Import Configuration",
-    "import_confirm_text": "Import and apply configuration to channel {channel}?",
+    "import_confirm_text": "Write these {count} value(s) of the file to channel {channel}?",
     "import_success": "Configuration imported successfully.",
     "import_failed": "Failed to import configuration.",
     "import_validation_failed": "Import validation failed.",
@@ -162,6 +163,7 @@
     "last_value": "Last value",
     "custom_time": "Custom",
     "test_profile": "Test profile",
+    "test_profile_confirm": "Write the values of the profile \"{profile}\" to the link {sender} → {receiver}? They stay on the device until other values are written.",
     "test_profile_success": "Profile applied successfully",
     "test_profile_failed": "Failed to apply profile"
   },

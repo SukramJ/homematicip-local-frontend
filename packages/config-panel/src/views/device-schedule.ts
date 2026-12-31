@@ -647,7 +647,7 @@ export class HmDeviceSchedule extends LitElement {
             ${
               this.editable
                 ? html`
-                    <ha-button outlined @click=${this._handleImport}>
+                    <ha-button outlined data-action="import" @click=${this._handleImport}>
                       ${this._l("device_schedule.import")}
                     </ha-button>
                     <ha-button outlined @click=${this._handleReload}>
@@ -966,7 +966,7 @@ export class HmDeviceSchedule extends LitElement {
             ${
               this.editable
                 ? html`
-                    <ha-button outlined @click=${this._handleImport}>
+                    <ha-button outlined data-action="import" @click=${this._handleImport}>
                       ${this._l("device_schedule.import")}
                     </ha-button>
                     <ha-button outlined @click=${this._handleReload}>

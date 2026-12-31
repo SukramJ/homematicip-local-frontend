@@ -14,6 +14,16 @@ import { localize } from "../localize";
 import { showConfirmationDialog, showToast } from "../ha-helpers";
 import type { HomeAssistant, DeviceInfo, ChannelInfo, MaintenanceData } from "../types";
 import { errorMessage } from "@hmip/panel-api";
+import { ImportFileTooLargeError, readImportFile } from "@hmip/schedule-core";
+
+/** The values an exported channel configuration holds; throws when it holds none. */
+function importedValues(jsonData: string): [parameter: string, value: unknown][] {
+  const { values } = JSON.parse(jsonData) as { values?: unknown };
+  if (typeof values !== "object" || values === null || Array.isArray(values)) {
+    throw new Error("The file holds no channel configuration");
+  }
+  return Object.entries(values);
+}
 
 @safeCustomElement("hm-device-detail")
 export class HmDeviceDetail extends LitElement {
@@ -21,6 +31,8 @@ export class HmDeviceDetail extends LitElement {
   @property() public entryId = "";
   @property() public interfaceId = "";
   @property() public deviceAddress = "";
+  /** Whether the user may write channel configurations. */
+  @property({ type: Boolean }) public editable = true;
 
   @state() private _device: DeviceInfo | null = null;
   @state() private _hasSchedule = false;
@@ -149,10 +161,17 @@ export class HmDeviceDetail extends LitElement {
       const file = input.files?.[0];
       if (!file) return;
       try {
-        const jsonData = await file.text();
+        const jsonData = await readImportFile(file);
+        const values = importedValues(jsonData);
         const confirmed = await showConfirmationDialog(this, {
           title: this._l("device_detail.import_confirm_title"),
-          text: this._l("device_detail.import_confirm_text", { channel: channel.address }),
+          text: [
+            this._l("device_detail.import_confirm_text", {
+              channel: channel.address,
+              count: values.length,
+            }),
+            values.map(([id, value]) => `${id}: ${JSON.stringify(value)}`).join("\n"),
+          ].join("\n\n"),
           confirmText: this._l("device_detail.import"),
           dismissText: this._l("common.cancel"),
         });
@@ -171,8 +190,13 @@ export class HmDeviceDetail extends LitElement {
         } else {
           showToast(this, { message: this._l("device_detail.import_validation_failed") });
         }
-      } catch {
-        showToast(this, { message: this._l("device_detail.import_failed") });
+      } catch (err) {
+        showToast(this, {
+          message:
+            err instanceof ImportFileTooLargeError
+              ? this._l("common.file_too_large")
+              : this._l("device_detail.import_failed"),
+        });
       }
     };
     input.click();
@@ -289,6 +313,18 @@ export class HmDeviceDetail extends LitElement {
     `;
   }
 
+  private _renderImportButton(channel: ChannelInfo) {
+    if (!this.editable) return nothing;
+    return html`
+      <ha-icon-button
+        data-action="import"
+        .path=${"M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z"}
+        @click=${() => this._handleImport(channel)}
+        .label=${this._l("device_detail.import")}
+      ></ha-icon-button>
+    `;
+  }
+
   private _renderDeviceChannel(channel: ChannelInfo) {
     const hasMaster = channel.paramset_keys.includes("MASTER");
     if (!hasMaster) return nothing;
@@ -308,11 +344,7 @@ export class HmDeviceDetail extends LitElement {
             @click=${() => this._handleExport(channel)}
             .label=${this._l("device_detail.export")}
           ></ha-icon-button>
-          <ha-icon-button
-            .path=${"M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z"}
-            @click=${() => this._handleImport(channel)}
-            .label=${this._l("device_detail.import")}
-          ></ha-icon-button>
+          ${this._renderImportButton(channel)}
         </div>
       </div>
     `;
@@ -341,11 +373,7 @@ export class HmDeviceDetail extends LitElement {
                   @click=${() => this._handleExport(channel)}
                   .label=${this._l("device_detail.export")}
                 ></ha-icon-button>
-                <ha-icon-button
-                  .path=${"M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z"}
-                  @click=${() => this._handleImport(channel)}
-                  .label=${this._l("device_detail.import")}
-                ></ha-icon-button>
+                ${this._renderImportButton(channel)}
               </div>
             `
           : nothing}
@@ -443,11 +471,7 @@ export class HmDeviceDetail extends LitElement {
                   @click=${() => this._handleExport(channel)}
                   .label=${this._l("device_detail.export")}
                 ></ha-icon-button>
-                <ha-icon-button
-                  .path=${"M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z"}
-                  @click=${() => this._handleImport(channel)}
-                  .label=${this._l("device_detail.import")}
-                ></ha-icon-button>
+                ${this._renderImportButton(channel)}
               </div>
             `
           : html`
