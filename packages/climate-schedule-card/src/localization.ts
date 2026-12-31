@@ -38,6 +38,7 @@ export interface Translations {
     importTooltip: string;
     exportSuccess: string;
     importSuccess: string;
+    confirmImport: string;
     unsavedChanges: string;
     saveAll: string;
     discard: string;
@@ -120,6 +121,7 @@ const en: Translations = {
     importTooltip: "Import schedule from JSON file",
     exportSuccess: "Schedule exported successfully",
     importSuccess: "Schedule imported successfully",
+    confirmImport: "Replace profile {profile} of {name} with the schedule from the file?",
     unsavedChanges: "Unsaved changes",
     saveAll: "Save all",
     discard: "Discard",
@@ -217,6 +219,7 @@ const de: Translations = {
     importTooltip: "Zeitplan aus JSON-Datei importieren",
     exportSuccess: "Zeitplan erfolgreich exportiert",
     importSuccess: "Zeitplan erfolgreich importiert",
+    confirmImport: "Profil {profile} von {name} durch den Zeitplan aus der Datei ersetzen?",
     unsavedChanges: "Ungespeicherte Änderungen",
     saveAll: "Alle speichern",
     discard: "Verwerfen",

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   createHass,
@@ -431,6 +431,10 @@ describe("climate schedule card", () => {
       const hass = createHass({ states: states("P1") });
       const card = await cardOn(hass);
       switchDuringFirstWrite(hass, () => card, states("P2", 2));
+      vi.stubGlobal(
+        "confirm",
+        vi.fn(() => true),
+      );
 
       await importFile(card, JSON.stringify(profileData(23)));
       await vi.waitFor(() => expect(hass.sentOf(SET_WEEKDAY)).toHaveLength(7));
@@ -438,6 +442,19 @@ describe("climate schedule card", () => {
       expect(new Set(hass.sentOf(SET_WEEKDAY).map((message) => message.profile))).toEqual(
         new Set(["P1"]),
       );
+    });
+
+    it("asks with the device and the profile before an import writes", async () => {
+      const hass = createHass({ states: states("P1"), ws: { [SET_WEEKDAY]: { success: true } } });
+      const card = await cardOn(hass);
+      const ask = vi.fn((_text: string) => false);
+      vi.stubGlobal("confirm", ask);
+
+      await importFile(card, JSON.stringify(profileData(23)));
+
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(ask.mock.calls[0][0]).toContain("P1");
+      expect(hass.sentOf(SET_WEEKDAY)).toHaveLength(0);
     });
 
     it("refuses an import file that is too large", async () => {
@@ -449,6 +466,8 @@ describe("climate schedule card", () => {
       expect(textOf(card)).toContain("The file is too large");
       expect(hass.sentOf(SET_WEEKDAY)).toHaveLength(0);
     });
+
+    afterEach(() => vi.unstubAllGlobals());
 
     /** Press the import button and pick a file with `content`. */
     async function importFile(card: HomematicScheduleCard, content: string): Promise<void> {

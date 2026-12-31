@@ -34,5 +34,5 @@ the browser with the session of the Home Assistant user.
 
 | #   | Slice    | Files                                                        | Last audit |
 | --- | -------- | ------------------------------------------------------------ | ---------- |
-| 1   | Browser  | `packages/*/src/`                                            | none       |
-| 2   | Delivery | `.github/`, `scripts/`, `package.json`, `package-lock.json`, build configuration | none       |
+| 1   | Browser  | `packages/*/src/`                                            | 2026-12-31, 7618dc9 |
+| 2   | Delivery | `.github/`, `scripts/`, `package.json`, `package-lock.json`, build configuration | 2026-12-31, 7618dc9 |

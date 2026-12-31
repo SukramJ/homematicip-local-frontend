@@ -816,6 +816,12 @@ export class HomematicScheduleCard extends LitElement {
 
         if (!this._config || !this.hass) return;
 
+        const question = formatString(this._translations.ui.confirmImport, {
+          name: this._getEntityDisplayName(entityId),
+          profile,
+        });
+        if (!confirm(question)) return;
+
         this._isLoading = true;
         this._loadingTimeoutId = window.setTimeout(() => {
           this._isLoading = false;

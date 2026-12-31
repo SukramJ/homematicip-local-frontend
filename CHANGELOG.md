@@ -4,6 +4,28 @@ All notable changes to the HomematicIP Local Frontend monorepo.
 
 This project does not cut a version tag per change, so entries are grouped by **date** (newest first) rather than by released version. The initial `1.0.0` baseline is retained at the end. Routine dependency bumps and CI/chore changes are omitted. Contributions from people other than the maintainer are credited with their GitHub handle next to the PR number.
 
+## 2026-12-31
+
+### Config panel — imports, profiles and saving
+
+- Saving a channel writes exactly the values the confirmation lists.
+- An import lists its values, or the number of entries and those that act on a lock or a user permission, and asks before it writes. Import files are limited to 1 MiB. A heating schedule is checked and written week by week.
+- Testing a link profile asks first, because it changes the device.
+- Names with quotes or special characters appear unchanged in dialogs.
+- Switching the CCU no longer mixes the rows and actions of two entries. Going back in the browser asks about unsaved changes.
+- A missing right is named as such.
+
+### Cards
+
+- **Climate schedule card**: it shows and writes the profile its data belongs to, also when the thermostat switches the profile meanwhile.
+- **Schedule cards**: an import asks before it replaces a schedule or a profile.
+- **Status cards**: they show an error and the time of the last update when their data is old, count all devices with a problem, poll every five seconds at most, and ask before a message is acknowledged.
+
+### Release and deploy
+
+- A release needs a tag on `main` that matches the version. The build runs without write access.
+- `scripts/deploy.sh` records the commit and the SHA-256 of a deployed bundle in `sources.json` next to it, and refuses uncommitted changes.
+
 ## 2026-12-30
 
 ### Config panel — device firmware files
