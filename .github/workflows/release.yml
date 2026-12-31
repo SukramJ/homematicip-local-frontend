@@ -1,4 +1,6 @@
 name: Release
+# `build` runs the packages' code with a read-only token that is not kept in
+# .git/config; `release` holds the write token and runs no repository code.
 
 on:
   push:
@@ -12,73 +14,132 @@ on:
       - 'status-card-v[0-9]+.[0-9]+.[0-9]+'
       - 'status-card-v[0-9]+.[0-9]+.[0-9]+-*'
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  release:
+  build:
+    if: github.repository == 'SukramJ/homematicip-local-frontend'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      display_name: ${{ steps.package.outputs.DISPLAY_NAME }}
+      filename: ${{ steps.package.outputs.FILENAME }}
+      prerelease: ${{ steps.package.outputs.PRERELEASE }}
+      version: ${{ steps.package.outputs.VERSION }}
 
     steps:
-    - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # Full history, so origin/main is there for the ancestry check.
+          fetch-depth: 0
+          persist-credentials: false
 
-    - name: Use Node.js
-      uses: actions/setup-node@v7.2.0
-      with:
-        node-version: '22.x'
+      - name: Require the tagged commit on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::${GITHUB_REF_NAME} (${GITHUB_SHA}) is not on main"
+            exit 1
+          fi
 
-    - name: Install dependencies
-      run: npm ci
+      - name: Determine package from tag
+        id: package
+        run: |
+          TAG=${GITHUB_REF#refs/tags/}
+          if [[ "$TAG" == climate-v* ]]; then
+            VERSION=${TAG#climate-v}
+            echo "CARD=climate-schedule-card" >> "$GITHUB_OUTPUT"
+            echo "FILENAME=homematicip-local-climate-schedule-card.js" >> "$GITHUB_OUTPUT"
+            echo "DISPLAY_NAME=Climate Schedule Card" >> "$GITHUB_OUTPUT"
+          elif [[ "$TAG" == schedule-v* ]]; then
+            VERSION=${TAG#schedule-v}
+            echo "CARD=schedule-card" >> "$GITHUB_OUTPUT"
+            echo "FILENAME=homematicip-local-schedule-card.js" >> "$GITHUB_OUTPUT"
+            echo "DISPLAY_NAME=Schedule Card" >> "$GITHUB_OUTPUT"
+          elif [[ "$TAG" == config-panel-v* ]]; then
+            VERSION=${TAG#config-panel-v}
+            echo "CARD=config-panel" >> "$GITHUB_OUTPUT"
+            echo "FILENAME=homematic-config.js" >> "$GITHUB_OUTPUT"
+            echo "DISPLAY_NAME=Config Panel" >> "$GITHUB_OUTPUT"
+          elif [[ "$TAG" == status-card-v* ]]; then
+            VERSION=${TAG#status-card-v}
+            echo "CARD=status-card" >> "$GITHUB_OUTPUT"
+            echo "FILENAME=homematicip-local-status-card.js" >> "$GITHUB_OUTPUT"
+            echo "DISPLAY_NAME=Status Card" >> "$GITHUB_OUTPUT"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$VERSION" == *-* ]]; then
+            echo "PRERELEASE=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "PRERELEASE=false" >> "$GITHUB_OUTPUT"
+          fi
 
-    - name: Determine package from tag
-      id: package
-      run: |
-        TAG=${GITHUB_REF#refs/tags/}
-        if [[ "$TAG" == climate-v* ]]; then
-          VERSION=${TAG#climate-v}
-          echo "CARD=climate-schedule-card" >> $GITHUB_OUTPUT
-          echo "FILENAME=homematicip-local-climate-schedule-card.js" >> $GITHUB_OUTPUT
-          echo "DISPLAY_NAME=Climate Schedule Card" >> $GITHUB_OUTPUT
-        elif [[ "$TAG" == schedule-v* ]]; then
-          VERSION=${TAG#schedule-v}
-          echo "CARD=schedule-card" >> $GITHUB_OUTPUT
-          echo "FILENAME=homematicip-local-schedule-card.js" >> $GITHUB_OUTPUT
-          echo "DISPLAY_NAME=Schedule Card" >> $GITHUB_OUTPUT
-        elif [[ "$TAG" == config-panel-v* ]]; then
-          VERSION=${TAG#config-panel-v}
-          echo "CARD=config-panel" >> $GITHUB_OUTPUT
-          echo "FILENAME=homematic-config.js" >> $GITHUB_OUTPUT
-          echo "DISPLAY_NAME=Config Panel" >> $GITHUB_OUTPUT
-        elif [[ "$TAG" == status-card-v* ]]; then
-          VERSION=${TAG#status-card-v}
-          echo "CARD=status-card" >> $GITHUB_OUTPUT
-          echo "FILENAME=homematicip-local-status-card.js" >> $GITHUB_OUTPUT
-          echo "DISPLAY_NAME=Status Card" >> $GITHUB_OUTPUT
-        fi
-        echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-        if [[ "$VERSION" == *-* ]]; then
-          echo "PRERELEASE=true" >> $GITHUB_OUTPUT
-        else
-          echo "PRERELEASE=false" >> $GITHUB_OUTPUT
-        fi
+      - name: Require the tag to match the version of package.json
+        env:
+          CARD: ${{ steps.package.outputs.CARD }}
+          VERSION: ${{ steps.package.outputs.VERSION }}
+        run: |
+          PACKAGE_VERSION="$(jq -r .version "packages/${CARD}/package.json")"
+          if [ "${VERSION%%-*}" != "${PACKAGE_VERSION%%-*}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME}, but packages/${CARD}/package.json says '${PACKAGE_VERSION}'"
+            exit 1
+          fi
 
-    - name: Build all packages
-      run: npm run build
+      - name: Use Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '22.x'
+          # What a pull request's run cached does not reach a release.
+          package-manager-cache: false
 
-    - name: Run tests
-      run: npm test
+      - name: Install dependencies
+        run: npm ci
 
-    - name: Create Release
-      uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60  # v3.0.5
-      with:
-        name: "${{ steps.package.outputs.DISPLAY_NAME }} v${{ steps.package.outputs.VERSION }}"
-        body: |
-          ## ${{ steps.package.outputs.DISPLAY_NAME }} v${{ steps.package.outputs.VERSION }}
+      - name: Build all packages
+        run: npm run build
 
-          Built from monorepo tag `${{ github.ref_name }}`.
+      - name: Run tests
+        run: npm test
 
-          ### Artifact
-          - `${{ steps.package.outputs.FILENAME }}` — deploy to integration `frontend/` directory.
-        files: packages/${{ steps.package.outputs.CARD }}/dist/${{ steps.package.outputs.FILENAME }}
-        draft: false
-        prerelease: ${{ steps.package.outputs.PRERELEASE == 'true' }}
+      - name: Keep the bundle for the release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: bundle
+          path: packages/${{ steps.package.outputs.CARD }}/dist/${{ steps.package.outputs.FILENAME }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: bundle
+          path: bundle
+
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DISPLAY_NAME: ${{ needs.build.outputs.display_name }}
+          FILENAME: ${{ needs.build.outputs.filename }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          SHA256="$(sha256sum "bundle/$FILENAME" | cut -d' ' -f1)"
+          {
+            echo "## $DISPLAY_NAME v$VERSION"
+            echo
+            echo "Built from monorepo tag $GITHUB_REF_NAME ($GITHUB_SHA)."
+            echo
+            echo "### Artifact"
+            echo "- $FILENAME: deploy to the integration's frontend/ directory."
+            echo "- SHA-256: $SHA256"
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$DISPLAY_NAME v$VERSION" --notes-file notes.md \
+            --prerelease="$PRERELEASE" "bundle/$FILENAME"
